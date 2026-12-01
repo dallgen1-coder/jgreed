@@ -171,16 +171,31 @@
           showToast('🔒 방장만 고정 루틴을 삭제할 수 있습니다.');
           return;
         }
-        currentGroup.fixedRoutines = currentGroup.fixedRoutines.filter(r => String(r.id) !== String(id));
+        currentGroup.fixedRoutines = (currentGroup.fixedRoutines || []).filter(r => String(r.id) !== String(id));
         await syncFixedRoutinesToSupabase();
         renderTodayRoutines();
         showToast('🗑️ 고정 루틴이 삭제되었습니다.');
         return;
       }
-      if (routines.length <= 1) {
-        showToast('최소 1개 이상의 루틴은 유지해야 합니다.');
-        return;
+
+      const targetIdStr = String(id).trim();
+      const filtered = (Array.isArray(routines) ? routines : []).filter(r => String(r.id).trim() !== targetIdStr);
+
+      // 전역 routines 및 window.routines 동시 갱신
+      routines.length = 0;
+      routines.push(...filtered);
+      if (Array.isArray(window.routines)) {
+        window.routines = routines;
       }
+
+      localStorage.setItem('y40_routines', JSON.stringify(routines));
+      if (typeof saveAccountToLocalRegistry === 'function') {
+        saveAccountToLocalRegistry();
+      }
+
+      renderTodayRoutines();
+      showToast('🗑️ 루틴이 삭제되었습니다.');
+    }	
       // ★ String 비교로 숫자/문자 ID 불일치 버그 해결
       routines = routines.filter(r => String(r.id) !== String(id));
       localStorage.setItem('y40_routines', JSON.stringify(routines));
