@@ -147,7 +147,7 @@
         showToast('✏️ 루틴이 수정되었습니다.');
       } else {
         routines.push({
-          id: Date.now(),
+          id: Date.now() + Math.floor(Math.random() * 1000),
           title: fullTitle,
           time,
           days,
@@ -160,7 +160,9 @@
         showToast(`✅ '${rawTitle}' (${formatRoutineDaysBadge(days)}) 루틴이 추가되었습니다!`);
       }
       localStorage.setItem('y40_routines', JSON.stringify(routines));
-      saveAccountToLocalRegistry();
+      if (typeof saveAccountToLocalRegistry === 'function') {
+        saveAccountToLocalRegistry();
+      }
       closeRoutineFormModal();
       renderTodayRoutines();
     }
@@ -179,27 +181,23 @@
       }
 
       const targetIdStr = String(id).trim();
-      const filtered = (Array.isArray(routines) ? routines : []).filter(r => String(r.id).trim() !== targetIdStr);
+      const beforeLen = routines.length;
+      const filtered = routines.filter(r => String(r.id).trim() !== targetIdStr);
 
-      // 전역 routines 및 window.routines 동시 갱신
-      routines.length = 0;
-      routines.push(...filtered);
-      if (Array.isArray(window.routines)) {
-        window.routines = routines;
+      if (filtered.length === beforeLen && targetIdStr.startsWith('idx_')) {
+        const removeIdx = Number(targetIdStr.replace('idx_', ''));
+        if (!Number.isNaN(removeIdx)) {
+          filtered.splice(removeIdx, 1);
+        }
       }
 
+      routines.length = 0;
+      routines.push(...filtered);
       localStorage.setItem('y40_routines', JSON.stringify(routines));
       if (typeof saveAccountToLocalRegistry === 'function') {
         saveAccountToLocalRegistry();
       }
 
-      renderTodayRoutines();
-      showToast('🗑️ 루틴이 삭제되었습니다.');
-    }	
-      // ★ String 비교로 숫자/문자 ID 불일치 버그 해결
-      routines = routines.filter(r => String(r.id) !== String(id));
-      localStorage.setItem('y40_routines', JSON.stringify(routines));
-      saveAccountToLocalRegistry();
       renderTodayRoutines();
       showToast('🗑️ 루틴이 삭제되었습니다.');
     }
@@ -296,12 +294,31 @@
         localStorage.setItem('y40_group_daily_history', JSON.stringify(groupDailyHistory));
       }
       updateBullseyeStreakBadge();
-      saveAccountToLocalRegistry();
+      if (typeof saveAccountToLocalRegistry === 'function') {
+        saveAccountToLocalRegistry();
+      }
     }
 
     function renderTodayRoutines() {
       const container = document.getElementById('my-routines-list');
       container.innerHTML = '';
+
+      // id가 누락되거나 중복된 루틴이 있으면 고유 id 자동 부여
+      let hasFixedIds = false;
+      const seenIds = new Set();
+      if (Array.isArray(routines)) {
+        routines.forEach((item, i) => {
+          if (item.id === undefined || item.id === null || item.id === '' || seenIds.has(String(item.id))) {
+            item.id = Date.now() + i + Math.floor(Math.random() * 1000);
+            hasFixedIds = true;
+          }
+          seenIds.add(String(item.id));
+        });
+        if (hasFixedIds) {
+          localStorage.setItem('y40_routines', JSON.stringify(routines));
+        }
+      }
+
       const activeList = getActiveRoutinesList();
       const isFixedMode = isViewingFixedGroupRoom();
       const canEditItem = !isFixedMode || isCurrentRoomHost();
@@ -317,8 +334,9 @@
           </div>
         `;
       }
-      activeList.forEach(r => {
-        const safeIdArg = `'${escapeHtml(String(r.id))}'`;
+      activeList.forEach((r, idx) => {
+        const resolvedId = (r.id !== undefined && r.id !== null && r.id !== '') ? String(r.id) : `idx_${idx}`;
+        const safeIdArg = `'${escapeHtml(resolvedId)}'`;
         const card = document.createElement('div');
         card.className = `p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-2 ${
           r.completed ? 'bg-[#E2F4F0]/80 border-black/[0.05] opacity-75' : 'surface-card'
@@ -333,8 +351,8 @@
           actionHtml = `<button onclick="toggleCheckRoutine(${safeIdArg})" class="flex items-center gap-1 bg-[#F2FBF9] hover:bg-[#0F3D38] hover:text-white text-[#0F3D38] border border-black/[0.12] text-xs font-extrabold px-3.5 py-1.5 rounded-xl active:scale-95 transition">인증</button>`;
         }
         const editDeleteBtns = canEditItem
-          ? `<button type="button" onclick="openRoutineFormModal(${safeIdArg})" class="text-[#94908A] hover:text-[#0F3D38] ml-1 p-0.5" title="수정"><i data-lucide="pencil" class="w-3 h-3"></i></button>
-             <button type="button" onclick="deleteCustomRoutine(${safeIdArg})" class="text-[#94908A] hover:text-rose-500 p-0.5" title="삭제"><i data-lucide="trash-2" class="w-3 h-3"></i></button>`
+          ? `<button type="button" onclick="event.stopPropagation(); openRoutineFormModal(${safeIdArg})" class="text-[#94908A] hover:text-[#0F3D38] ml-1 p-1.5 [&>svg]:pointer-events-none" title="수정"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+             <button type="button" onclick="event.stopPropagation(); deleteCustomRoutine(${safeIdArg})" class="text-[#94908A] hover:text-rose-500 p-1.5 [&>svg]:pointer-events-none" title="삭제"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`
           : `<span class="text-[10px] font-bold text-[#94908A]">· 방장고정</span>`;
         card.innerHTML = `
           <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -652,373 +670,4 @@
       let finalPhotoUrl = null;
       try {
         if (typeof compressImageFile === 'function') {
-          const { blob, dataUrl } = await compressImageFile(verifyingPhotoFile, 720, 0.72);
-          if (sb) {
-            const fileName = `verify_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
-            const { error } = await sb.storage.from('routine-photos').upload(fileName, blob, { contentType: 'image/jpeg' });
-            if (!error) {
-              const { data } = sb.storage.from('routine-photos').getPublicUrl(fileName);
-              finalPhotoUrl = data?.publicUrl || null;
-            }
-          }
-          if (!finalPhotoUrl) finalPhotoUrl = dataUrl;
-        }
-      } catch (e) {}
-      if (!finalPhotoUrl && sb) {
-        const fileExt = verifyingPhotoFile.name.split('.').pop();
-        const fileName = `verify_${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
-        const { error } = await sb.storage.from('routine-photos').upload(fileName, verifyingPhotoFile);
-        if (!error) {
-          const { data } = sb.storage.from('routine-photos').getPublicUrl(fileName);
-          finalPhotoUrl = data.publicUrl;
-        }
-      }
-      if (!finalPhotoUrl) {
-        finalPhotoUrl = await fileToCompressedDataUrl(verifyingPhotoFile, 480);
-      }
-      const memo = document.getElementById('verify-photo-memo-input').value.trim();
-      if (isViewingFixedGroupRoom()) {
-        setFixedGroupRoutineStatus(target.id, {
-          completed: true,
-          restProtected: false,
-          verifyMethod: 'photo',
-          streak: (target.streak || 1) + 1
-        });
-      } else {
-        const realTarget = routines.find(r => String(r.id) === String(verifyingRoutineId));
-        if (realTarget) {
-          realTarget.completed = true;
-          realTarget.completedDate = getTodayStr();
-          realTarget.verifyMethod = 'photo';
-          realTarget.streak += 1;
-          localStorage.setItem('y40_routines', JSON.stringify(routines));
-        }
-      }
-      if (navigator.vibrate) navigator.vibrate(15);
-      btn.textContent = '사진 인증 완료 📸';
-      btn.disabled = false;
-      closeRoutineVerifyModal();
-      renderTodayRoutines();
-      const feedText = memo
-        ? `[${target.title}] 사진 인증! 📸 — "${memo}"`
-        : `[${target.title}] 사진 인증 완료! 📸`;
-      await pushFeedToBackend({
-        author: currentMember.nickname,
-        text: feedText,
-        photoUrl: finalPhotoUrl,
-        isPrivate: false
-      });
-      showToast(`📸 '${target.title}' 사진 인증 완료!`);
-    }
-
-    async function triggerPeerAction(peerId, name, type) {
-      const el = document.getElementById(`peer-card-${peerId}`);
-      if (el) { el.classList.remove('animate-poke'); void el.offsetWidth; el.classList.add('animate-poke'); }
-      if (navigator.vibrate) navigator.vibrate(10);
-      const text = type === 'poke' ? `${name}님에게 찌르기 알림을 보냈습니다! 👉` : `${name}님에게 응원 박수를 보냈습니다! 👏`;
-      showToast(text);
-      await pushFeedToBackend({ author: currentMember.nickname, text, isPrivate: false });
-    }
-
-    function switchReportGrassTab(mode) {
-      reportGrassMode = mode === 'group' ? 'group' : 'personal';
-      const pBtn = document.getElementById('grass-tab-personal');
-      const gBtn = document.getElementById('grass-tab-group');
-      if (pBtn && gBtn) {
-        pBtn.className = reportGrassMode === 'personal'
-          ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#0F3D38] text-white transition'
-          : 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#5F5C58] hover:text-[#0F3D38] transition';
-        gBtn.className = reportGrassMode === 'group'
-          ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#0F3D38] text-white transition'
-          : 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#5F5C58] hover:text-[#0F3D38] transition';
-      }
-      renderReportAndDiary();
-    }
-
-    function openRoomManageModal() {
-      if (isInLobbyHome) return;
-      renderRoomManageModal();
-      document.getElementById('room-manage-modal').classList.remove('hidden');
-      lucide.createIcons();
-    }
-
-    function closeRoomManageModal() {
-      document.getElementById('room-manage-modal').classList.add('hidden');
-    }
-
-    let tempManageRoomAvatar = '🎯';
-    let tempManageRoomPhotoFile = null;
-
-    function triggerManageRoomPhoto() {
-      const input = document.getElementById('manage-room-photo-input');
-      if (input) input.click();
-    }
-
-    function selectManageRoomEmoji(emoji) {
-      tempManageRoomAvatar = emoji;
-      tempManageRoomPhotoFile = null;
-      const prev = document.getElementById('manage-room-avatar-preview');
-      if (prev) prev.innerHTML = escapeHtml(emoji);
-    }
-
-    function handleManageRoomPhotoSelect(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      tempManageRoomPhotoFile = file;
-      const url = URL.createObjectURL(file);
-      const prev = document.getElementById('manage-room-avatar-preview');
-      if (prev) prev.innerHTML = `<img src="${escapeHtml(url)}" class="w-full h-full object-cover" />`;
-    }
-
-    async function saveRoomProfileChanges() {
-      const newName = document.getElementById('manage-room-name-input').value.trim() || currentGroup.name;
-      const btn = document.getElementById('save-room-profile-btn');
-      btn.textContent = '저장중...';
-      btn.disabled = true;
-      let finalAvatar = tempManageRoomAvatar || currentGroup.avatar || '🎯';
-      if (tempManageRoomPhotoFile) {
-        const uploaded = await uploadOrCompressRoomPhoto(tempManageRoomPhotoFile);
-        if (uploaded) finalAvatar = uploaded;
-        tempManageRoomPhotoFile = null;
-      }
-      currentGroup.name = newName;
-      currentGroup.avatar = finalAvatar;
-      localStorage.setItem('y40_group_name', currentGroup.name);
-      localStorage.setItem('y40_group_avatar', currentGroup.avatar);
-      saveRoomAvatarToMap(currentGroup.code, currentGroup.avatar);
-      upsertSavedRoom({
-        code: currentGroup.code,
-        name: currentGroup.name,
-        avatar: currentGroup.avatar,
-        id: currentGroup.id
-      });
-      if (sb && currentGroup.id) {
-        await sb.from('groups').update({ name: currentGroup.name }).eq('id', currentGroup.id);
-        await sb.from('groups').update({ avatar_url: currentGroup.avatar }).eq('id', currentGroup.id);
-        await pushFeedToBackend({
-          author: currentMember.nickname,
-          text: `🖼️ 소그룹 방 대표 이미지와 이름을 [${currentGroup.name}]으로 변경했습니다!`,
-          isPrivate: false
-        });
-      }
-      btn.textContent = '저장';
-      btn.disabled = false;
-      updateHeaderUI();
-      renderRoomManageModal();
-      showToast('✅ 소그룹 이미지와 이름이 변경되었습니다!');
-    }
-
-    function renderRoomManageModal() {
-      const amIHost = isCurrentRoomHost();
-      const hostNick = (currentGroup.hostNickname || '').trim();
-      tempManageRoomAvatar = currentGroup.avatar || '🎯';
-      tempManageRoomPhotoFile = null;
-      const prev = document.getElementById('manage-room-avatar-preview');
-      if (prev) prev.innerHTML = renderRoomAvatarInnerHtml(tempManageRoomAvatar);
-      const nameInput = document.getElementById('manage-room-name-input');
-      if (nameInput) nameInput.value = currentGroup.name || '';
-      document.getElementById('room-manage-title').textContent = currentGroup.name || '소그룹 방';
-      document.getElementById('room-manage-code').textContent = `CODE: ${currentGroup.code}`;
-      const roleBadge = document.getElementById('room-manage-role-badge');
-      const descEl = document.getElementById('room-manage-desc');
-      if (amIHost) {
-        roleBadge.textContent = '👑 방장 권한';
-        descEl.textContent = '방 대표 이미지·이름을 변경하거나, 멤버 옆 ✕ 버튼으로 내보내기 및 재입장 차단이 가능합니다.';
-      } else {
-        roleBadge.textContent = '👤 일반 멤버';
-        descEl.textContent = `방 대표 이미지·이름을 변경할 수 있습니다. (현재 방장: '${hostNick || '미지정'}'님)`;
-      }
-      document.getElementById('room-manage-member-count').textContent = String(membersList.length);
-      const listEl = document.getElementById('room-manage-members-list');
-      listEl.innerHTML = membersList.map(m => {
-        const isMe = m.id === currentMember.id || m.nickname === currentMember.nickname;
-        const isMemberHost = hostNick && (m.nickname || '').trim() === hostNick;
-        const actionBtn = (amIHost && !isMe)
-          ? `<button onclick="kickMemberFromRoom('${escapeHtml(m.id)}', '${escapeHtml(m.nickname)}')" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-extrabold text-xs flex items-center justify-center transition" title="내보내기 및 재입장 차단">✕</button>`
-          : `<span class="text-[10px] font-bold text-[#94908A]">${isMemberHost ? '👑 방장' : (isMe ? '나' : '멤버')}</span>`;
-        return `
-          <div class="p-2.5 rounded-xl bg-[#F2FBF9] border border-black/[0.06] flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              ${renderAvatarBadgeHtml(m.avatar, 'w-7 h-7 text-sm')}
-              <div class="min-w-0">
-                <p class="text-xs font-extrabold text-[#0F3D38] truncate">${escapeHtml(m.nickname)} ${isMe ? '(나)' : ''}</p>
-                <p class="text-[10px] text-[#5F5C58] tabular-nums">오늘 달성률 ${Number(m.progress) || 0}%</p>
-              </div>
-            </div>
-            <div class="shrink-0">${actionBtn}</div>
-          </div>
-        `;
-      }).join('');
-      const kicked = Array.isArray(currentGroup.kickedUsers) ? currentGroup.kickedUsers : [];
-      const kickedBox = document.getElementById('room-manage-kicked-box');
-      const kickedListEl = document.getElementById('room-manage-kicked-list');
-      if (kicked.length > 0) {
-        kickedBox.classList.remove('hidden');
-        kickedListEl.innerHTML = kicked.map(nick => `
-          <span class="inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
-            <span>${escapeHtml(nick)}</span>
-            ${amIHost ? `<button onclick="unkickMemberFromRoom('${escapeHtml(nick)}')" class="hover:text-rose-950 font-extrabold ml-0.5" title="차단 해제">↺</button>` : ''}
-          </span>
-        `).join('');
-      } else {
-        kickedBox.classList.add('hidden');
-      }
-    }
-
-    async function unkickMemberFromRoom(nickname) {
-      if (!isCurrentRoomHost()) return;
-      const nextKicked = (currentGroup.kickedUsers || []).filter(n => n !== nickname);
-      currentGroup.kickedUsers = nextKicked;
-      localStorage.setItem('y40_group_kicked_users', JSON.stringify(nextKicked));
-      if (sb && currentGroup.id) {
-        await sb.from('groups').update({ kicked_users: nextKicked }).eq('id', currentGroup.id);
-      }
-      renderRoomManageModal();
-      showToast(`🔓 '${nickname}'님의 재입장 차단이 해제되었습니다.`);
-    }
-
-    let pendingKickTarget = null;
-
-    function kickMemberFromRoom(memberId, memberNickname) {
-      if (!isCurrentRoomHost()) {
-        showToast('👑 방장만 멤버를 내보낼 수 있습니다.');
-        return;
-      }
-      pendingKickTarget = { memberId, memberNickname };
-      document.getElementById('kick-confirm-title').textContent = `'${memberNickname}'님을 방에서 내보낼까요?`;
-      document.getElementById('kick-confirm-modal').classList.remove('hidden');
-      lucide.createIcons();
-    }
-
-    function closeKickConfirmModal() {
-      pendingKickTarget = null;
-      document.getElementById('kick-confirm-modal').classList.add('hidden');
-    }
-
-    async function confirmKickMemberAction() {
-      if (!pendingKickTarget || !isCurrentRoomHost()) {
-        closeKickConfirmModal();
-        return;
-      }
-      const { memberId, memberNickname } = pendingKickTarget;
-      closeKickConfirmModal();
-      const nextKicked = Array.from(new Set([...(currentGroup.kickedUsers || []), memberNickname.trim()]));
-      currentGroup.kickedUsers = nextKicked;
-      localStorage.setItem('y40_group_kicked_users', JSON.stringify(nextKicked));
-      membersList = membersList.filter(m => String(m.id) !== String(memberId) && m.nickname !== memberNickname);
-      renderGroupMembers();
-      if (sb && currentGroup.id) {
-        await sb.from('group_members').delete().eq('id', memberId).eq('group_id', currentGroup.id);
-        await sb.from('groups').update({ kicked_users: nextKicked }).eq('id', currentGroup.id);
-        await pushFeedToBackend({
-          author: currentMember.nickname,
-          text: `👑 방장이 '${memberNickname}'님을 방에서 내보냈습니다.`,
-          isPrivate: false
-        });
-      }
-      const manageModal = document.getElementById('room-manage-modal');
-      if (manageModal && !manageModal.classList.contains('hidden')) {
-        renderRoomManageModal();
-      }
-      showToast(`🚫 '${memberNickname}'님을 내보내고 재입장을 차단했습니다.`);
-    }
-
-    function toggleDiaryPrivacy() {
-      isDiaryPrivate = !isDiaryPrivate;
-      const btn = document.getElementById('diary-privacy-toggle');
-      const txt = document.getElementById('diary-privacy-text');
-      btn.className = isDiaryPrivate
-        ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#0F3D38] text-white transition flex items-center gap-1'
-        : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#E2F4F0] text-[#5F5C58] transition flex items-center gap-1';
-      txt.textContent = isDiaryPrivate ? '나만 보기 🔒' : '그룹 공유';
-    }
-
-    function selectQuickMood(emoji, btn) {
-      selectedQuickMood = emoji;
-      document.querySelectorAll('.quick-mood-btn').forEach(b => b.className = 'quick-mood-btn p-1 rounded-lg opacity-50');
-      btn.className = 'quick-mood-btn p-1 rounded-lg bg-white border border-black/20';
-    }
-
-    async function submitQuickDiary() {
-      const input = document.getElementById('today-diary-input');
-      const val = input.value.trim();
-      if (!val) return;
-      const btnText = document.getElementById('diary-privacy-text')?.textContent || '';
-      const privateFlag = Boolean(isDiaryPrivate || btnText.includes('나만 보기'));
-      input.value = '';
-      await pushFeedToBackend({
-        author: currentMember.nickname,
-        text: `${selectedQuickMood} 오늘의 한 줄 일기: "${val}"`,
-        isPrivate: privateFlag
-      });
-      showToast(privateFlag ? '🔒 나만 보기 다이어리에 기록되었습니다.' : '✨ 소그룹 피드에 공유되었습니다.');
-    }
-
-    function openRestCouponModal() {
-      if (restCoupons <= 0) {
-        showToast('잔여 쉬는 날 쿠폰이 없습니다.');
-        return;
-      }
-      const activeList = getActiveRoutinesList();
-      if (activeList.length === 0) {
-        showToast('등록된 루틴이 있을 때 쉬는 날 쿠폰을 사용할 수 있습니다.');
-        return;
-      }
-      if (activeList.every(r => r.completed)) {
-        showToast('🎉 오늘 모든 루틴이 이미 완료·휴식 처리되었습니다!');
-        return;
-      }
-      document.getElementById('modal-coupon-remain').textContent = String(restCoupons);
-      document.getElementById('modal-coupon-after').textContent = String(Math.max(0, restCoupons - 1));
-      document.getElementById('coupon-modal').classList.remove('hidden');
-      lucide.createIcons();
-    }
-
-    async function applyFullDayRestCoupon() {
-      if (restCoupons <= 0) {
-        showToast('잔여 쉬는 날 쿠폰이 없습니다.');
-        closeRestCouponModal();
-        return;
-      }
-      const activeList = getActiveRoutinesList();
-      if (activeList.every(r => r.completed)) {
-        closeRestCouponModal();
-        return;
-      }
-      restCoupons -= 1;
-      localStorage.setItem('y40_coupons', String(restCoupons));
-      const today = getTodayStr();
-      if (isViewingFixedGroupRoom()) {
-        activeList.forEach(r => {
-          if (!r.completed) {
-            setFixedGroupRoutineStatus(r.id, {
-              completed: true,
-              restProtected: true,
-              verifyMethod: 'coupon',
-              streak: r.streak || 1
-            });
-          }
-        });
-      } else {
-        routines.forEach(r => {
-          if (!r.completed) {
-            r.completed = true;
-            r.restProtected = true;
-            r.completedDate = today;
-            r.verifyMethod = 'coupon';
-          }
-        });
-        localStorage.setItem('y40_routines', JSON.stringify(routines));
-        saveAccountToLocalRegistry();
-      }
-      closeRestCouponModal();
-      renderTodayRoutines();
-      await pushFeedToBackend({
-        author: currentMember.nickname,
-        text: '🎫 쉬는 날 쿠폰 1장을 사용해 오늘 하루 통째로 공식 휴식합니다! 🌴',
-        isPrivate: false
-      });
-      showToast('🌴 쉬는 날 쿠폰 1장 사용 완료! 오늘 모든 루틴이 휴식 처리되었습니다.');
-    }
-
-    function closeRestCouponModal() { document.getElementById('coupon-modal').classList.add('hidden'); }
+          const { blob, dataUrl } = await compress
