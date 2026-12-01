@@ -481,27 +481,30 @@
     }
     async function pushFeedToBackend(feedObj) {
       if (isInLobbyHome) return;
+      const isPriv = Boolean(feedObj.isPrivate);
       const newFeedItem = {
         ...feedObj,
+        isPrivate: isPriv,
         id: Date.now(),
         time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
       };
-      // 1. 내 화면(방장/멤버 모두)에는 즉시 렌더링하여 누락 방지
       liveFeeds.unshift(newFeedItem);
       renderLiveFeeds();
 
-      // 2. Supabase DB에 저장 (다른 팀원들에게 실시간 전달용)
       if (sb && currentGroup.id) {
-        await sb.from('feeds').insert([{
+        const { error } = await sb.from('feeds').insert([{
           group_id: currentGroup.id,
           author_name: feedObj.author,
           content: feedObj.text,
           photo_url: feedObj.photoUrl || null,
-          is_private: feedObj.isPrivate || false
+          is_private: isPriv
         }]);
+        if (error) {
+          console.error('피드 저장 오류:', error);
+          showToast('⚠️ DB 저장 오류: ' + error.message);
+        }
       }
     }
-
     // ================= 4. 루틴 인증(사진 / 체크) & 상호작용 =================
     let verifyingRoutineId = null;
     let verifyingPhotoFile = null;
@@ -866,14 +869,25 @@
         : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#E2F4F0] text-[#5F5C58] transition flex items-center gap-1';
       txt.textContent = isDiaryPrivate ? '나만 보기 🔒' : '그룹 공유';
     }
-    function selectQuickMood(emoji, btn) { selectedQuickMood = emoji; document.querySelectorAll('.quick-mood-btn').forEach(b => b.className = 'quick-mood-btn p-1 rounded-lg opacity-50'); btn.className = 'quick-mood-btn p-1 rounded-lg bg-white border border-black/20'; }
+    function selectQuickMood(emoji, btn) {
+      selectedQuickMood = emoji;
+      document.querySelectorAll('.quick-mood-btn').forEach(b => b.className = 'quick-mood-btn p-1 rounded-lg opacity-50');
+      btn.className = 'quick-mood-btn p-1 rounded-lg bg-white border border-black/20';
+    }
     async function submitQuickDiary() {
       const input = document.getElementById('today-diary-input');
       const val = input.value.trim();
       if (!val) return;
-      await pushFeedToBackend({ author: currentMember.nickname, text: `${selectedQuickMood} 오늘의 한 줄 일기: "${val}"`, isPrivate: isDiaryPrivate });
+      // 버튼 텍스트로 현재 나만 보기 상태인지 한 번 더 이중 확인
+      const btnText = document.getElementById('diary-privacy-text')?.textContent || '';
+      const privateFlag = Boolean(isDiaryPrivate || btnText.includes('나만 보기'));
       input.value = '';
-      showToast(isDiaryPrivate ? '🔒 나만 보기 다이어리에 기록되었습니다.' : '✨ 소그룹 피드에 공유되었습니다.');
+      await pushFeedToBackend({
+        author: currentMember.nickname,
+        text: `${selectedQuickMood} 오늘의 한 줄 일기: "${val}"`,
+        isPrivate: privateFlag
+      });
+      showToast(privateFlag ? '🔒 나만 보기 다이어리에 기록되었습니다.' : '✨ 소그룹 피드에 공유되었습니다.');
     }
     function openRestCouponModal() {
       if (restCoupons <= 0) {
