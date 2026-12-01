@@ -1,0 +1,574 @@
+// =========================================================================
+    // PWA Manifest & 앱 아이콘 동적 생성
+
+    // =========================================================================
+    (function setupPWA() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#7CE3D3"/><circle cx="268" cy="272" r="175" fill="#B91C1C"/><circle cx="252" cy="256" r="175" fill="#EF4444"/><circle cx="252" cy="256" r="125" fill="#FFFFFF"/><circle cx="252" cy="256" r="78" fill="#EF4444"/><circle cx="252" cy="256" r="34" fill="#FFFFFF"/><g transform="translate(252,256) rotate(-42)"><rect x="-120" y="-14" width="75" height="28" rx="12" fill="#E2E8F0"/><rect x="-195" y="-11" width="80" height="22" rx="8" fill="#2563EB"/><polygon points="-160,-11 -225,-52 -200,-11" fill="#1D4ED8"/><polygon points="-160,11 -225,52 -200,11" fill="#1E40AF"/></g></svg>`;
+      const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+      document.getElementById('apple-touch-icon').href = iconUrl;
+      const manifest = {
+        name: '영포티루틴 - 실시간 소그룹 루틴',
+        short_name: '영포티루틴',
+        start_url: window.location.pathname,
+        display: 'standalone',
+        background_color: '#F2FBF9',
+        theme_color: '#F2FBF9',
+        icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      document.getElementById('pwa-manifest').href = URL.createObjectURL(blob);
+    })();
+
+    // =========================================================================
+    // Supabase 연결 설정
+
+    // =========================================================================
+    const SUPABASE_URL = 'https://envyzxfscaxfrckhleqn.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVudnl6eGZzY2F4ZnJja2hsZXFuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0OTI0ODgsImV4cCI6MjExMTA2ODQ4OH0.RDjM8UkVknTC75BR72vKAGVLpV15Fd9ek3fBiw6KppA';
+    const isSupabaseConfigured = !SUPABASE_URL.includes('YOUR_PROJECT_ID');
+    const sb = isSupabaseConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+    function normalize6DigitCode(raw) {
+      const digits = String(raw ?? '').replace(/^y40-/i, '').replace(/\D/g, '');
+      return digits.length === 6 ? digits : '';
+    }
+    function generateNumeric6Code() {
+      return String(Math.floor(100000 + Math.random() * 900000));
+    }
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    function getWeekLabel(dateStr) {
+      const d = new Date(dateStr);
+      const firstDayOfMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+      const weekNum = Math.ceil((d.getDate() + firstDayOfMonth.getDay()) / 7);
+      return `${d.getMonth() + 1}월 ${weekNum}주차`;
+    }
+
+    // ================= PLUS 멤버십 상태 및 정책 헬퍼 =================
+    let isPlusMember = localStorage.getItem('y40_is_plus') === 'true';
+    function getMaxRoutinesLimit() {
+      return isPlusMember ? Infinity : 5;
+    }
+    function getMaxRoomCapacity() {
+      return isPlusMember ? 6 : 3;
+    }
+    function updatePlusUI() {
+      const badge = document.getElementById('header-plus-badge');
+      const statusPill = document.getElementById('plus-status-pill');
+      const mainBtn = document.getElementById('plus-subscribe-main-btn');
+      const marketBannerText = document.getElementById('market-plus-banner-text');
+      const marketBannerBtn = document.getElementById('market-plus-banner-btn');
+      if (isPlusMember) {
+        if (badge) badge.classList.remove('hidden');
+        if (statusPill) {
+          statusPill.textContent = '✨ PLUS 구독중 (무제한)';
+          statusPill.className = 'text-[11px] font-extrabold text-[#10B981] bg-[#10B981]/15 px-2.5 py-1 rounded-full';
+        }
+        if (mainBtn) {
+          mainBtn.textContent = '✅ 영포티루틴 PLUS 이용중 (해지하기)';
+          mainBtn.className = 'w-full py-3 bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs rounded-2xl transition';
+          mainBtn.onclick = cancelPlusMembership;
+        }
+        if (marketBannerText) marketBannerText.textContent = 'PLUS 회원 혜택 적용중 · 모든 무료/유료 루틴을 제한 없이 가져올 수 있습니다!';
+        if (marketBannerBtn) marketBannerBtn.classList.add('hidden');
+      } else {
+        if (badge) badge.classList.add('hidden');
+        if (statusPill) {
+          statusPill.textContent = '현재: 무료 플랜';
+          statusPill.className = 'text-[11px] font-bold text-neutral-300 bg-white/10 px-2.5 py-1 rounded-full';
+        }
+        if (mainBtn) {
+          mainBtn.textContent = '월 1,900원으로 영포티루틴 PLUS 시작하기 🚀';
+          mainBtn.className = 'accent-btn w-full py-3.5 font-extrabold text-xs rounded-2xl shadow-lg';
+          mainBtn.onclick = activatePlusMembership;
+        }
+        if (marketBannerText) marketBannerText.textContent = '월 1,900원으로 모든 유료 프리미엄 루틴 무제한 잠금 해제!';
+        if (marketBannerBtn) marketBannerBtn.classList.remove('hidden');
+      }
+      renderTodayRoutines();
+      renderMarketList(currentMarketCat);
+      renderGroupMembers();
+    }
+    function activatePlusMembership() {
+      isPlusMember = true;
+      localStorage.setItem('y40_is_plus', 'true');
+      restCoupons += 3;
+      localStorage.setItem('y40_coupons', String(restCoupons));
+      saveAccountToLocalRegistry();
+      updatePlusUI();
+      showToast('🎉 영포티루틴 PLUS(월 1,900원)가 활성화되었습니다! 계획 무제한 · 유료 루틴 · 방 정원 6명 확장!');
+    }
+    function cancelPlusMembership() {
+      isPlusMember = false;
+      localStorage.setItem('y40_is_plus', 'false');
+      saveAccountToLocalRegistry();
+      updatePlusUI();
+      showToast('무료 플랜으로 전환되었습니다.');
+    }
+    function openPlusUpsellModal(title, desc) {
+      document.getElementById('upsell-modal-title').textContent = title;
+      document.getElementById('upsell-modal-desc').textContent = desc;
+      document.getElementById('plus-upsell-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closePlusUpsellModal() {
+      document.getElementById('plus-upsell-modal').classList.add('hidden');
+    }
+    function confirmUpsellUpgrade() {
+      closePlusUpsellModal();
+      activatePlusMembership();
+    }
+
+    // ================= 홈(로비) vs 활성 방 전환 & 내가 참여한 방 목록 자동 저장 =================
+    // 앱 최초 실행·새로고침 시 항상 홈 화면(로비)부터 시작하도록 설정
+    let isInLobbyHome = true;
+    localStorage.setItem('y40_in_lobby', 'true');
+    const storedRawCode = localStorage.getItem('y40_invite_code');
+    const initialCode = normalize6DigitCode(storedRawCode) || '';
+    let currentGroup = {
+      id: localStorage.getItem('y40_group_id') || null,
+      name: localStorage.getItem('y40_group_name') || '홈 · 내 루틴 라운지',
+      code: initialCode,
+      avatar: localStorage.getItem('y40_group_avatar') || '🎯',
+      routineMode: localStorage.getItem('y40_group_mode') || 'PERSONAL_SHARE',
+      hostNickname: localStorage.getItem('y40_group_host') || '',
+      fixedRoutines: JSON.parse(localStorage.getItem('y40_group_fixed_routines') || '[]'),
+      kickedUsers: JSON.parse(localStorage.getItem('y40_group_kicked_users') || '[]')
+    };
+    function getRoomAvatarMap() {
+      return JSON.parse(localStorage.getItem('y40_room_avatars') || '{}');
+    }
+    function saveRoomAvatarToMap(code, avatarVal) {
+      if (!code) return;
+      const map = getRoomAvatarMap();
+      map[code] = avatarVal || '🎯';
+      localStorage.setItem('y40_room_avatars', JSON.stringify(map));
+    }
+    function getRoomAvatar(code, fallback = '🎯') {
+      const map = getRoomAvatarMap();
+      return (code && map[code]) ? map[code] : (fallback || '🎯');
+    }
+    function renderRoomAvatarInnerHtml(rawAvatar) {
+      const parsed = parseAvatarDisplay(rawAvatar || '🎯');
+      if (parsed.isImage) {
+        return `<img src="${escapeHtml(parsed.src)}" alt="방 이미지" class="w-full h-full object-cover" />`;
+      }
+      return `<span>${escapeHtml(parsed.emoji || '🎯')}</span>`;
+    }
+    // 그룹 고정 방에서 내 개인별 오늘 인증/체크 상태만 별도 보관 (방장 원본/내 개인루틴과 완전히 분리)
+    let groupMemberChecks = JSON.parse(localStorage.getItem('y40_group_member_checks') || '{}');
+    function isViewingFixedGroupRoom() {
+      return !isInLobbyHome && currentGroup.routineMode === 'FIXED_GROUP';
+    }
+    function isCurrentRoomHost() {
+      if (isInLobbyHome) return true;
+      const myNick = (currentMember.nickname || '').trim();
+      const hostNick = (currentGroup.hostNickname || '').trim();
+      if (!hostNick) return false;
+      return myNick === hostNick;
+    }
+    const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
+    const DAY_LABELS_KO = ['일', '월', '화', '수', '목', '금', '토'];
+    function isRoutineActiveToday(r) {
+      if (!Array.isArray(r.days) || r.days.length === 0) return true;
+      const todayDay = new Date().getDay();
+      return r.days.includes(todayDay);
+    }
+    function formatRoutineDaysBadge(days) {
+      if (!Array.isArray(days) || days.length === 0 || days.length === 7) return '매일';
+      const sorted = [...days].sort((a, b) => (a === 0 ? 7 : a) - (b === 0 ? 7 : b));
+      if (sorted.join(',') === '1,2,3,4,5') return '평일';
+      if (sorted.join(',') === '6,0') return '주말';
+      return sorted.map(d => DAY_LABELS_KO[d]).join('·');
+    }
+    function getActiveRoutinesList() {
+      if (!isViewingFixedGroupRoom()) {
+        return routines.filter(isRoutineActiveToday);
+      }
+      const today = getTodayStr();
+      const roomChecks = (groupMemberChecks[currentGroup.code] && groupMemberChecks[currentGroup.code][today]) || {};
+      return (currentGroup.fixedRoutines || []).filter(isRoutineActiveToday).map(fr => {
+        const chk = roomChecks[String(fr.id)] || {};
+        return {
+          ...fr,
+          completed: !!chk.completed,
+          restProtected: !!chk.restProtected,
+          verifyMethod: chk.verifyMethod || null,
+          streak: chk.streak || fr.streak || 1
+        };
+      });
+    }
+    function persistFixedGroupState() {
+      localStorage.setItem('y40_group_mode', currentGroup.routineMode || 'PERSONAL_SHARE');
+      localStorage.setItem('y40_group_host', currentGroup.hostNickname || '');
+      localStorage.setItem('y40_group_fixed_routines', JSON.stringify(currentGroup.fixedRoutines || []));
+      localStorage.setItem('y40_group_member_checks', JSON.stringify(groupMemberChecks));
+    }
+    let savedRooms = JSON.parse(localStorage.getItem('y40_saved_rooms') || '[]');
+    // 예전 자동 생성된 기본 더미 방(202601) 정리
+    if (savedRooms.length === 1 && savedRooms[0].code === '202601' && !savedRooms[0].id) {
+      savedRooms = [];
+      localStorage.setItem('y40_saved_rooms', JSON.stringify(savedRooms));
+    }
+    let currentMember = {
+      id: localStorage.getItem('y40_member_id') || null,
+      dcUserId: localStorage.getItem('y40_dc_user_id') || null,
+      nickname: localStorage.getItem('y40_nickname') || '',
+      password: localStorage.getItem('y40_password') || '',
+      avatar: localStorage.getItem('y40_avatar') || '🙋🏻‍♂️',
+      photoUrl: localStorage.getItem('y40_photo_url') || '',
+      bio: localStorage.getItem('y40_bio') || ''
+    };
+    let activeRoomChannel = null;
+    function upsertSavedRoom(roomObj) {
+      if (!roomObj || !roomObj.code) return;
+      const idx = savedRooms.findIndex(r => r.code === roomObj.code);
+      const prev = idx >= 0 ? savedRooms[idx] : {};
+      const resolvedAvatar = roomObj.avatar || prev.avatar || getRoomAvatar(roomObj.code, '🎯');
+      saveRoomAvatarToMap(roomObj.code, resolvedAvatar);
+      const entry = {
+        code: roomObj.code,
+        name: roomObj.name || prev.name || `소그룹 (${roomObj.code})`,
+        avatar: resolvedAvatar,
+        id: roomObj.id || prev.id || null,
+        memberId: roomObj.memberId !== undefined ? roomObj.memberId : (prev.memberId || null),
+        routineMode: roomObj.routineMode || prev.routineMode || 'PERSONAL_SHARE',
+        hostNickname: roomObj.hostNickname !== undefined ? roomObj.hostNickname : (prev.hostNickname || ''),
+        fixedRoutines: roomObj.fixedRoutines !== undefined ? roomObj.fixedRoutines : (prev.fixedRoutines || []),
+        lastVisited: new Date().toISOString()
+      };
+      if (idx >= 0) {
+        savedRooms[idx] = entry;
+      } else {
+        savedRooms.unshift(entry);
+      }
+      localStorage.setItem('y40_saved_rooms', JSON.stringify(savedRooms));
+      saveAccountToLocalRegistry();
+      renderSavedRoomsLobby();
+    }
+    function removeSavedRoom(code, event) {
+      if (event) event.stopPropagation();
+      savedRooms = savedRooms.filter(r => r.code !== code);
+      localStorage.setItem('y40_saved_rooms', JSON.stringify(savedRooms));
+      saveAccountToLocalRegistry();
+      renderSavedRoomsLobby();
+      updateHeaderUI();
+      showToast(`🗑️ 방(${code})이 내 목록에서 제거되었습니다.`);
+    }
+    function goToLobbyHome() {
+      isInLobbyHome = true;
+      localStorage.setItem('y40_in_lobby', 'true');
+      if (activeRoomChannel && sb) {
+        sb.removeChannel(activeRoomChannel);
+        activeRoomChannel = null;
+      }
+      applyLobbyOrRoomView();
+      renderTodayRoutines();
+      renderSavedRoomsLobby();
+      showToast('🏠 홈 화면(내 원래 개인 루틴)으로 복귀했습니다.');
+    }
+    async function enterSavedRoom(code) {
+      const target = savedRooms.find(r => r.code === code);
+      isInLobbyHome = false;
+      localStorage.setItem('y40_in_lobby', 'false');
+      currentGroup.code = code;
+      currentGroup.name = target?.name || `소그룹 (${code})`;
+      currentGroup.avatar = target?.avatar || getRoomAvatar(code, '🎯');
+      currentGroup.id = target?.id || null;
+      currentGroup.routineMode = target?.routineMode || 'PERSONAL_SHARE';
+      currentGroup.hostNickname = target?.hostNickname || '';
+      currentGroup.fixedRoutines = target?.fixedRoutines || [];
+      currentMember.id = target?.memberId || null;
+      localStorage.setItem('y40_invite_code', currentGroup.code);
+      localStorage.setItem('y40_group_name', currentGroup.name);
+      localStorage.setItem('y40_group_avatar', currentGroup.avatar);
+      persistFixedGroupState();
+      if (currentGroup.id) localStorage.setItem('y40_group_id', currentGroup.id);
+      else localStorage.removeItem('y40_group_id');
+      if (currentMember.id) localStorage.setItem('y40_member_id', currentMember.id);
+      else localStorage.removeItem('y40_member_id');
+      applyLobbyOrRoomView();
+      renderTodayRoutines();
+      await initRealtimeGroup();
+      showToast(`🚪 [${currentGroup.name}] 방에 입장했습니다!`);
+    }
+    function applyLobbyOrRoomView() {
+      const lobbySec = document.getElementById('home-lobby-section');
+      const roomSec = document.getElementById('active-room-section');
+      const headerHomeBtn = document.getElementById('header-home-btn');
+      const headerBrandIcon = document.getElementById('header-brand-icon');
+      const headerRoomAvatar = document.getElementById('header-room-avatar-box');
+      const routineHomeBtn = document.getElementById('routine-section-home-btn');
+      const dashSub = document.getElementById('dashboard-subtitle-text');
+      const modeBadge = document.getElementById('header-room-mode-badge');
+      const secHeading = document.getElementById('routine-section-heading');
+      const addRoutineBtn = document.getElementById('add-routine-action-btn');
+      const soloBox = document.getElementById('solo-progress-box');
+      const splitBox = document.getElementById('split-group-progress-box');
+      if (isInLobbyHome) {
+        if (soloBox) soloBox.classList.remove('hidden');
+        if (splitBox) splitBox.classList.add('hidden');
+        lobbySec.classList.remove('hidden');
+        roomSec.classList.add('hidden');
+        headerHomeBtn.classList.add('hidden');
+        if (headerRoomAvatar) headerRoomAvatar.classList.add('hidden');
+        headerBrandIcon.classList.remove('hidden');
+        routineHomeBtn.classList.add('hidden');
+        if (modeBadge) modeBadge.classList.add('hidden');
+        if (secHeading) secHeading.textContent = '나의 오늘 루틴';
+        if (addRoutineBtn) addRoutineBtn.classList.remove('hidden');
+        dashSub.classList.remove('hidden');
+        dashSub.textContent = '나만의 핵심 루틴을 관리하고, 아래 참여 중인 소그룹 방을 선택해 입장하세요.';
+      } else {
+        if (soloBox) soloBox.classList.add('hidden');
+        if (splitBox) splitBox.classList.remove('hidden');
+        lobbySec.classList.add('hidden');
+        roomSec.classList.remove('hidden');
+        headerHomeBtn.classList.remove('hidden');
+        headerBrandIcon.classList.add('hidden');
+        if (headerRoomAvatar) {
+          headerRoomAvatar.classList.remove('hidden');
+          headerRoomAvatar.innerHTML = renderRoomAvatarInnerHtml(currentGroup.avatar);
+        }
+        routineHomeBtn.classList.remove('hidden');
+        dashSub.classList.add('hidden');
+        if (isViewingFixedGroupRoom()) {
+          const isHost = isCurrentRoomHost();
+          if (modeBadge) {
+            modeBadge.classList.remove('hidden');
+            modeBadge.textContent = isHost ? '🔒 고정·방장' : '🔒 그룹고정';
+          }
+          if (secHeading) secHeading.textContent = '우리 방 고정 루틴';
+          if (addRoutineBtn) addRoutineBtn.classList.toggle('hidden', !isHost);
+        } else {
+          if (modeBadge) {
+            modeBadge.classList.remove('hidden');
+            modeBadge.textContent = '👤 개인공유';
+          }
+          if (secHeading) secHeading.textContent = '나의 오늘 루틴';
+          if (addRoutineBtn) addRoutineBtn.classList.remove('hidden');
+        }
+      }
+      updateHeaderUI();
+      lucide.createIcons();
+    }
+    function renderSavedRoomsLobby() {
+      const container = document.getElementById('saved-rooms-list');
+      const countBadge = document.getElementById('saved-rooms-count-badge');
+      if (countBadge) countBadge.textContent = `${savedRooms.length}개`;
+      if (!container) return;
+      if (savedRooms.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-7 bg-[#F2FBF9] rounded-2xl border border-dashed border-black/15 space-y-1">
+            <p class="text-xs font-extrabold text-[#5F5C58]">아직 참여 중인 소그룹 방이 없습니다</p>
+            <p class="text-[11px] text-[#94908A]">아래 버튼으로 새 방을 만들거나 친구의 초대코드로 입장해 보세요!</p>
+          </div>
+        `;
+        return;
+      }
+      container.innerHTML = savedRooms.map(room => {
+        const isFixed = room.routineMode === 'FIXED_GROUP';
+        const modeTag = isFixed
+          ? '<span class="text-[9px] font-extrabold bg-[#10B981]/12 text-[#10B981] px-1.5 py-0.2 rounded shrink-0">🔒 그룹고정</span>'
+          : '<span class="text-[9px] font-extrabold bg-black/[0.06] text-[#5F5C58] px-1.5 py-0.2 rounded shrink-0">👤 개인공유</span>';
+        return `
+        <div onclick="enterSavedRoom('${escapeHtml(room.code)}')" class="p-3 rounded-2xl bg-[#F2FBF9] hover:bg-[#E2F4F0] border border-black/[0.07] flex items-center justify-between gap-2 cursor-pointer transition group">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <div class="w-11 h-11 rounded-xl bg-[#0F3D38] text-white flex items-center justify-center text-lg overflow-hidden shrink-0 border border-black/10">
+              ${renderRoomAvatarInnerHtml(room.avatar || getRoomAvatar(room.code, '🎯'))}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <p class="text-xs font-extrabold text-[#0F3D38] group-hover:text-[#10B981] truncate transition">${escapeHtml(room.name)}</p>
+                ${modeTag}
+              </div>
+              <p class="text-[10px] text-[#5F5C58] mt-0.5">초대코드: <span class="font-mono font-bold">${escapeHtml(room.code)}</span> · 터치하여 입장</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="primary-dark-btn px-2.5 py-1.5 text-[10px] font-extrabold rounded-lg">입장 →</span>
+            <button type="button" onclick="removeSavedRoom('${escapeHtml(room.code)}', event)" class="p-1.5 text-[#94908A] hover:text-rose-500 rounded-lg" title="목록에서 방 나가기">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // ================= 루틴 초기화 및 상태 =================
+    let activeRoutineDateKey = getTodayStr();
+    function normalizeRoutinesForToday(list) {
+      const today = getTodayStr();
+      if (!Array.isArray(list)) return [];
+      return list.map(r => {
+        const isDoneToday = r.completed === true && r.completedDate === today;
+        const isRestToday = r.restProtected === true && r.completedDate === today;
+        return {
+          ...r,
+          completed: isDoneToday || isRestToday,
+          restProtected: isRestToday,
+          completedDate: (isDoneToday || isRestToday) ? today : null,
+          verifyMethod: (isDoneToday || isRestToday) ? (r.verifyMethod || 'check') : null
+        };
+      });
+    }
+    const defaultRoutinesSeed = [
+      { id: 1, title: '💧 아침 기상 후 물 한 잔 & 스트레칭', time: '07:30', type: 'check', completed: false, restProtected: false, completedDate: null, streak: 1 },
+      { id: 2, title: '📚 오늘의 핵심 집중 학습 50분', time: '14:00', type: 'check', completed: false, restProtected: false, completedDate: null, streak: 1 },
+      { id: 3, title: '🏃🏻‍♂️ 가벼운 산책 또는 운동 30분', time: '20:00', type: 'check', completed: false, restProtected: false, completedDate: null, streak: 1 }
+    ];
+    const storedRoutinesRaw = JSON.parse(localStorage.getItem('y40_routines') || 'null');
+    let routines = storedRoutinesRaw ? normalizeRoutinesForToday(storedRoutinesRaw) : defaultRoutinesSeed;
+    localStorage.setItem('y40_routines', JSON.stringify(routines));
+    localStorage.setItem('y40_routine_active_date', activeRoutineDateKey);
+    function checkAndResetDailyRoutines(notify = false) {
+      const nowToday = getTodayStr();
+      if (nowToday !== activeRoutineDateKey) {
+        activeRoutineDateKey = nowToday;
+        routines = normalizeRoutinesForToday(routines);
+        localStorage.setItem('y40_routines', JSON.stringify(routines));
+        localStorage.setItem('y40_routine_active_date', nowToday);
+        saveAccountToLocalRegistry();
+        updateTodayDateBadge();
+      updateSoundToggleBtn();
+      updateBullseyeStreakBadge();
+        renderTodayRoutines();
+        renderReportAndDiary();
+        if (notify) {
+          showToast('🌅 새로운 하루가 시작되어 오늘 루틴이 초기화되었습니다!');
+        }
+      }
+    }
+    let dailyHistory = JSON.parse(localStorage.getItem('y40_daily_history') || '{}');
+    let groupDailyHistory = JSON.parse(localStorage.getItem('y40_group_daily_history') || '{}');
+    let reportGrassMode = 'personal';
+    let weeklyDiaries = JSON.parse(localStorage.getItem('y40_weekly_diaries') || '[]');
+    let restCoupons = Number(localStorage.getItem('y40_coupons') ?? 2);
+    let friendsList = JSON.parse(localStorage.getItem('y40_friends') || '[]');
+    let dmMessages = JSON.parse(localStorage.getItem('y40_dm_messages') || '{}');
+    let activeDmPartner = null;
+    let dmChannel = null;
+    let membersList = [];
+    let liveFeeds = [];
+    let selectedPeerMember = null;
+    let pendingClipboardCode = null;
+    let isDiaryPrivate = false;
+    let selectedQuickMood = '🔥';
+    let editingRoutineId = null;
+    let tempProfileAvatar = '🙋🏻‍♂️';
+    let tempProfilePhotoUrl = '';
+    let tempProfilePhotoFile = null;
+
+    // ================= 루틴 참고 · 마켓 (무료 + 유료 프리미엄 루틴) =================
+    const marketItems = [
+      {
+        id: 'mk-prof',
+        category: 'univ',
+        isPaid: false,
+        priceLabel: '무료',
+        badge: '🆓 무료 · 전문가 추천',
+        title: '현직 교수 김민형 아침 연구 루틴',
+        rate: '94%',
+        preview: ['07:30 아침 논문 1편 정독', '12:30 캠퍼스 산책 20분'],
+        importTasks: [
+          { title: '📚 아침 논문 1편 정독', time: '07:30', type: 'check' },
+          { title: '🚶🏻‍♂️ 점심 후 캠퍼스 산책 20분', time: '12:30', type: 'check' }
+        ]
+      },
+      {
+        id: 'mk-worker-free',
+        category: 'worker',
+        isPaid: false,
+        priceLabel: '무료',
+        badge: '🆓 무료 · 직장인 기본',
+        title: '직장인 퇴근 후 1시간 자기계발 루틴',
+        rate: '86%',
+        preview: ['19:30 퇴근 직후 15분 스트레칭', '20:00 직무 독서 30분'],
+        importTasks: [
+          { title: '🧘🏻‍♂️ 퇴근 직후 15분 스트레칭', time: '19:30', type: 'check' },
+          { title: '📚 퇴근 후 직무 아티클·독서 30분', time: '20:00', type: 'check' }
+        ]
+      },
+      {
+        id: 'mk-cpa-paid',
+        category: 'exam',
+        isPaid: true,
+        priceLabel: 'PLUS 전용',
+        badge: '👑 유료 · 수석 합격생 비법',
+        title: '세무사·CPA 동차 합격생 14시간 순공 루틴',
+        rate: '96%',
+        preview: ['07:00 세법 조문 백지복습 40분', '13:30 재무회계 기출 타임어택', '21:30 오답노트 3회독 마감'],
+        importTasks: [
+          { title: '💻 세법 조문 백지복습 40분 집중', time: '07:00', type: 'check' },
+          { title: '✍️ 재무회계 기출 20문제 타임어택', time: '13:30', type: 'check' },
+          { title: '📒 당일 틀린 문제 오답노트 3회독', time: '21:30', type: 'check' }
+        ]
+      },
+      {
+        id: 'mk-exec-paid',
+        category: 'worker',
+        isPaid: true,
+        priceLabel: 'PLUS 전용',
+        badge: '👑 유료 · 상위 1% 미라클모닝',
+        title: '실리콘밸리 시니어 PM의 새벽 5시 몰입 루틴',
+        rate: '93%',
+        preview: ['05:15 냉수 샤워 & 10분 명상', '05:40 딥워크 핵심 기획 90분', '22:30 디지털 디톡스 취침 준비'],
+        importTasks: [
+          { title: '🧘 새벽 기상 후 10분 호흡 명상', time: '05:15', type: 'check' },
+          { title: '🚀 딥워크 핵심 과제 90분 몰입', time: '05:40', type: 'check' },
+          { title: '🌙 스마트폰 끄고 수면 루틴 준비', time: '22:30', type: 'check' }
+        ]
+      },
+      {
+        id: 'mk-univ-paid',
+        category: 'univ',
+        isPaid: true,
+        priceLabel: 'PLUS 전용',
+        badge: '👑 유료 · 전액장학생 풀패키지',
+        title: '학점 4.5 + 영어 스피킹 동시 달성 루틴',
+        rate: '92%',
+        preview: ['08:30 원어민 쉐도잉 25분', '16:00 당일 전공 필기 당일 복습'],
+        importTasks: [
+          { title: '🇬🇧 아침 원어민 쉐도잉 25분', time: '08:30', type: 'check' },
+          { title: '📖 당일 전공 수업 내용 40분 복습', time: '16:00', type: 'check' }
+        ]
+      }
+    ];
+    let currentMarketCat = 'all';
+    let pendingImportPayload = null;
+    function parseAvatarDisplay(rawAvatar) {
+      const val = String(rawAvatar || '🙋🏻‍♂️');
+      if (val.startsWith('IMG:')) {
+        return { isImage: true, src: val.slice(4), emoji: '🙋🏻‍♂️' };
+      }
+      if (val.startsWith('http://') || val.startsWith('https://') || val.startsWith('data:image/')) {
+        return { isImage: true, src: val, emoji: '🙋🏻‍♂️' };
+      }
+      return { isImage: false, src: '', emoji: val };
+    }
+    function getEncodedAvatarValue() {
+      if (currentMember.photoUrl) {
+        return `IMG:${currentMember.photoUrl}`;
+      }
+      return currentMember.avatar || '🙋🏻‍♂️';
+    }
+    function renderAvatarBadgeHtml(rawAvatar, sizeClass = 'w-8 h-8 text-lg') {
+      const parsed = parseAvatarDisplay(rawAvatar);
+      if (parsed.isImage) {
+        return `<img src="${escapeHtml(parsed.src)}" alt="프로필" class="${sizeClass} rounded-full object-cover border border-black/10 shrink-0" />`;
+      }
+      return `<span class="${sizeClass} rounded-full bg-[#E2F4F0] border border-black/[0.06] flex items-center justify-center shrink-0">${escapeHtml(parsed.emoji)}</span>`;
+    }
