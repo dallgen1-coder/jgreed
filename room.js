@@ -1,3 +1,38 @@
+// ================= 소그룹 방 정원 제한 체크 (무료 3명 / PLUS 6명) =================
+    async function checkRoomCapacityAvailable(groupObj, targetNickname) {
+      if (!sb || !groupObj?.id) return { allowed: true };
+      const maxCapacity = groupObj.is_plus ? 6 : 3;
+
+      const { data: members, error } = await sb
+        .from('group_members')
+        .select('id, nickname')
+        .eq('group_id', groupObj.id);
+
+      if (error) {
+        console.warn('정원 확인 조회 오류:', error.message);
+        return { allowed: true };
+      }
+
+      const list = members || [];
+      const cleanTarget = (targetNickname || '').trim();
+      // 이미 해당 방에 등록된 기존 멤버는 정원이 꽉 차도 재입장 허용
+      const isAlreadyMember = list.some(m => (m.nickname || '').trim() === cleanTarget);
+      if (isAlreadyMember) {
+        return { allowed: true, maxCapacity, currentCount: list.length };
+      }
+
+      if (list.length >= maxCapacity) {
+        return {
+          allowed: false,
+          maxCapacity,
+          currentCount: list.length,
+          reason: `🚫 정원 초과! 이 방은 최대 ${maxCapacity}명(${groupObj.is_plus ? 'PLUS' : '무료'} 방)까지 입장할 수 있습니다.`
+        };
+      }
+
+      return { allowed: true, maxCapacity, currentCount: list.length };
+    }
+
     // ================= 1. 실시간 소그룹 초기화 및 구독 =================
     async function initRealtimeGroup() {
       updateHeaderUI();
@@ -37,9 +72,21 @@
           showToast('🚫 방장에 의해 내보내기 처리된 방입니다.');
           return;
         }
+
+        // ★ 1차 정원 초과 차단 (초대 링크 직행 및 새로고침 시 멤버 DB 등록 전 방어)
+        const capCheck = await checkRoomCapacityAvailable(groupData, currentMember.nickname);
+        if (!capCheck.allowed) {
+          savedRooms = savedRooms.filter(r => r.code !== currentGroup.code);
+          localStorage.setItem('y40_saved_rooms', JSON.stringify(savedRooms));
+          goToLobbyHome();
+          showToast(capCheck.reason);
+          return false;
+        }
+
         currentGroup.id = groupData.id;
         currentGroup.name = groupData.name;
         currentGroup.code = groupData.invite_code;
+        currentGroup.isPlus = Boolean(groupData.is_plus);
         currentGroup.avatar = groupData.avatar_url || getRoomAvatar(currentGroup.code, currentGroup.avatar || '🎯');
         localStorage.setItem('y40_group_avatar', currentGroup.avatar);
         saveRoomAvatarToMap(currentGroup.code, currentGroup.avatar);
@@ -93,6 +140,9 @@
               localStorage.setItem('y40_group_avatar', currentGroup.avatar);
               saveRoomAvatarToMap(currentGroup.code, currentGroup.avatar);
             }
+            if (typeof payload.new.is_plus !== 'undefined') {
+              currentGroup.isPlus = Boolean(payload.new.is_plus);
+            }
             currentGroup.routineMode = payload.new.routine_mode || currentGroup.routineMode;
             currentGroup.hostNickname = payload.new.host_nickname || currentGroup.hostNickname;
             currentGroup.fixedRoutines = Array.isArray(payload.new.fixed_routines) ? payload.new.fixed_routines : [];
@@ -137,7 +187,9 @@
           }
         })
         .subscribe();
+      return true;
     }
+
     async function syncMyMemberRecord() {
       const { pct, done, total } = calcMyProgress();
       const bioPrefix = currentMember.bio ? `💬 ${currentMember.bio} · ` : '';
@@ -187,6 +239,7 @@
         });
       }
     }
+
     async function fetchGroupMembers() {
       if (!sb || !currentGroup.id) return;
       const { data } = await sb.from('group_members').select('*').eq('group_id', currentGroup.id).order('created_at', { ascending: true });
@@ -195,12 +248,14 @@
         renderGroupMembers();
       }
     }
+
     function isFeedVisibleToMe(feed) {
       if (!feed || !feed.isPrivate) return true;
       const myNick = (currentMember.nickname || '').trim();
       const authorNick = (feed.author || feed.author_name || '').trim();
       return myNick !== '' && authorNick === myNick;
     }
+
     async function fetchGroupFeeds() {
       if (!sb || !currentGroup.id) return;
       const { data } = await sb.from('feeds').select('*').eq('group_id', currentGroup.id).order('created_at', { ascending: false }).limit(40);
@@ -236,17 +291,21 @@
       document.getElementById('join-code-input').value = '';
       document.getElementById('invite-join-modal').classList.remove('hidden');
     }
+
     function closeInviteJoinModal() {
       document.getElementById('invite-join-modal').classList.add('hidden');
     }
+
     let tempNewRoomAvatar = '🎯';
     let tempNewRoomPhotoFile = null;
+
     function selectNewRoomEmoji(emoji) {
       tempNewRoomAvatar = emoji;
       tempNewRoomPhotoFile = null;
       const prev = document.getElementById('new-room-avatar-preview');
       if (prev) prev.innerHTML = escapeHtml(emoji);
     }
+
     function handleNewRoomPhotoSelect(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -255,6 +314,7 @@
       const prev = document.getElementById('new-room-avatar-preview');
       if (prev) prev.innerHTML = `<img src="${escapeHtml(url)}" class="w-full h-full object-cover" />`;
     }
+
     function openCreateRoomModeModal() {
       tempNewRoomAvatar = '🎯';
       tempNewRoomPhotoFile = null;
@@ -269,9 +329,11 @@
       document.getElementById('create-room-mode-modal').classList.remove('hidden');
       lucide.createIcons();
     }
+
     function closeCreateRoomModeModal() {
       document.getElementById('create-room-mode-modal').classList.add('hidden');
     }
+
     function updateCreateRoomModeCardStyle() {
       const val = document.querySelector('input[name="roomRoutineMode"]:checked')?.value || 'FIXED_GROUP';
       const fixedCard = document.getElementById('mode-card-fixed');
@@ -285,8 +347,25 @@
         fixedCard.className = 'flex items-start gap-2.5 p-3 rounded-2xl border border-black/[0.1] bg-white cursor-pointer transition';
       }
     }
+
     async function uploadOrCompressRoomPhoto(file) {
       if (!file) return null;
+      try {
+        if (typeof compressImageFile === 'function') {
+          const { blob, dataUrl } = await compressImageFile(file, 480, 0.7);
+          if (sb) {
+            const fileName = `room_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+            const { error } = await sb.storage.from('routine-photos').upload(fileName, blob, { contentType: 'image/jpeg' });
+            if (!error) {
+              const { data } = sb.storage.from('routine-photos').getPublicUrl(fileName);
+              if (data?.publicUrl) return `IMG:${data.publicUrl}`;
+            }
+          }
+          return `IMG:${dataUrl}`;
+        }
+      } catch (e) {
+        console.warn('방 대표 사진 압축 실패, 기본 방식 진행:', e);
+      }
       if (sb) {
         const ext = file.name.split('.').pop();
         const fileName = `room_${Date.now()}_${Math.random().toString(36).substring(2)}.${ext}`;
@@ -299,6 +378,7 @@
       const dataUrl = await fileToCompressedDataUrl(file, 240);
       return `IMG:${dataUrl}`;
     }
+
     async function submitCreateRoomWithMode() {
       const customTitle = document.getElementById('new-room-title-input').value.trim();
       const selectedMode = document.querySelector('input[name="roomRoutineMode"]:checked')?.value || 'FIXED_GROUP';
@@ -310,6 +390,7 @@
       closeCreateRoomModeModal();
       await createNewGroupRoom(selectedMode, customTitle, finalRoomAvatar);
     }
+
     async function createNewGroupRoom(routineMode = 'FIXED_GROUP', customTitle = '', roomAvatar = '🎯') {
       const randomCode = generateNumeric6Code();
       currentGroup.code = randomCode;
@@ -363,6 +444,7 @@
       const modeDesc = routineMode === 'FIXED_GROUP' ? '그룹 고정 스케줄 방' : '개인 스케줄 공유 방';
       showToast(`✨ ${modeDesc}(${randomCode})이 개설되었습니다!`);
     }
+
     async function joinGroupWithCode(overrideCode = null) {
       const rawInput = overrideCode ?? document.getElementById('join-code-input').value;
       const code = normalize6DigitCode(rawInput);
@@ -370,11 +452,80 @@
         showToast('숫자 6자리 초대코드를 정확히 입력해 주세요!');
         return;
       }
+
       const existingSaved = savedRooms.find(r => r.code === code);
+
+      // 온라인 모드일 때는 방 상태(강퇴 여부 & 정원 초과 여부)를 먼저 검사한 후 화면 전환
+      if (sb) {
+        let { data: targetGroup } = await sb.from('groups').select('*').eq('invite_code', code).maybeSingle();
+        if (!targetGroup) {
+          const { data: created } = await sb.from('groups').insert([{
+            name: `소그룹 (${code})`,
+            invite_code: code,
+            routine_mode: 'PERSONAL_SHARE',
+            host_nickname: currentMember.nickname || '',
+            fixed_routines: []
+          }]).select().single();
+          targetGroup = created;
+        }
+
+        if (targetGroup) {
+          const kickedList = Array.isArray(targetGroup.kicked_users) ? targetGroup.kicked_users : [];
+          if (kickedList.includes((currentMember.nickname || '').trim())) {
+            showToast('🚫 방장에 의해 내보내기 처리되어 재입장이 차단된 방입니다.');
+            return;
+          }
+
+          // ★ 2차 정원 초과 차단 (초대코드 입력 입장 시 화면 전환 전 즉시 차단)
+          const capCheck = await checkRoomCapacityAvailable(targetGroup, currentMember.nickname);
+          if (!capCheck.allowed) {
+            showToast(capCheck.reason);
+            return;
+          }
+
+          currentMember.id = existingSaved?.memberId || null;
+          if (currentMember.id) localStorage.setItem('y40_member_id', currentMember.id);
+          else localStorage.removeItem('y40_member_id');
+
+          currentGroup.id = targetGroup.id;
+          currentGroup.code = code;
+          currentGroup.name = targetGroup.name;
+          currentGroup.isPlus = Boolean(targetGroup.is_plus);
+          currentGroup.routineMode = targetGroup.routine_mode || 'PERSONAL_SHARE';
+          currentGroup.hostNickname = targetGroup.host_nickname || '';
+          currentGroup.fixedRoutines = Array.isArray(targetGroup.fixed_routines) ? targetGroup.fixed_routines : [];
+          isInLobbyHome = false;
+
+          localStorage.setItem('y40_invite_code', code);
+          localStorage.setItem('y40_group_id', targetGroup.id);
+          localStorage.setItem('y40_group_name', targetGroup.name);
+          localStorage.setItem('y40_in_lobby', 'false');
+          persistFixedGroupState();
+          closeInviteJoinModal();
+          applyLobbyOrRoomView();
+          renderTodayRoutines();
+
+          const entered = await initRealtimeGroup();
+          if (entered === false) return;
+
+          if (!existingSaved) {
+            await pushFeedToBackend({
+              author: currentMember.nickname,
+              text: `초대코드(${code})로 소그룹에 합류했습니다! 👋`,
+              isPrivate: false
+            });
+          }
+          showToast(`🎉 '${currentMember.nickname}'님으로 [${currentGroup.name}]에 입장 완료!`);
+          return;
+        }
+      }
+
+      // 오프라인(로컬) 모드 폴백
       currentMember.id = existingSaved?.memberId || null;
       if (currentMember.id) localStorage.setItem('y40_member_id', currentMember.id);
       else localStorage.removeItem('y40_member_id');
       currentGroup.code = code;
+      currentGroup.name = existingSaved?.name || `소그룹 (${code})`;
       currentGroup.routineMode = existingSaved?.routineMode || 'PERSONAL_SHARE';
       currentGroup.hostNickname = existingSaved?.hostNickname || '';
       currentGroup.fixedRoutines = existingSaved?.fixedRoutines || [];
@@ -385,60 +536,19 @@
       closeInviteJoinModal();
       applyLobbyOrRoomView();
       renderTodayRoutines();
-      if (!sb) {
-        currentGroup.name = existingSaved?.name || `소그룹 (${code})`;
-        upsertSavedRoom({
-          code,
-          name: currentGroup.name,
-          id: null,
-          memberId: 'local-me',
-          routineMode: currentGroup.routineMode,
-          hostNickname: currentGroup.hostNickname,
-          fixedRoutines: currentGroup.fixedRoutines
-        });
-        updateHeaderUI();
-        showToast(`🚪 방 코드(${code})로 입장했습니다.`);
-        return;
-      }
-      let { data: targetGroup } = await sb.from('groups').select('*').eq('invite_code', code).maybeSingle();
-      if (!targetGroup) {
-        const { data: created } = await sb.from('groups').insert([{
-          name: `소그룹 (${code})`,
-          invite_code: code,
-          routine_mode: 'PERSONAL_SHARE',
-          host_nickname: currentMember.nickname || '',
-          fixed_routines: []
-        }]).select().single();
-        targetGroup = created;
-      }
-      if (targetGroup) {
-        const kickedList = Array.isArray(targetGroup.kicked_users) ? targetGroup.kicked_users : [];
-        if (kickedList.includes((currentMember.nickname || '').trim())) {
-          goToLobbyHome();
-          showToast('🚫 방장에 의해 내보내기 처리되어 재입장이 차단된 방입니다.');
-          return;
-        }
-        currentGroup.id = targetGroup.id;
-        currentGroup.name = targetGroup.name;
-        currentGroup.routineMode = targetGroup.routine_mode || 'PERSONAL_SHARE';
-        currentGroup.hostNickname = targetGroup.host_nickname || '';
-        currentGroup.fixedRoutines = Array.isArray(targetGroup.fixed_routines) ? targetGroup.fixed_routines : [];
-        localStorage.setItem('y40_group_id', targetGroup.id);
-        localStorage.setItem('y40_group_name', targetGroup.name);
-        persistFixedGroupState();
-        applyLobbyOrRoomView();
-        renderTodayRoutines();
-      }
-      await initRealtimeGroup();
-      if (!existingSaved) {
-        await pushFeedToBackend({
-          author: currentMember.nickname,
-          text: `초대코드(${code})로 소그룹에 합류했습니다! 👋`,
-          isPrivate: false
-        });
-      }
-      showToast(`🎉 '${currentMember.nickname}'님으로 [${currentGroup.name}]에 입장 완료!`);
+      upsertSavedRoom({
+        code,
+        name: currentGroup.name,
+        id: null,
+        memberId: 'local-me',
+        routineMode: currentGroup.routineMode,
+        hostNickname: currentGroup.hostNickname,
+        fixedRoutines: currentGroup.fixedRoutines
+      });
+      updateHeaderUI();
+      showToast(`🚪 방 코드(${code})로 입장했습니다.`);
     }
+
     function copyInviteInfo() {
       const targetCode = (!isInLobbyHome && currentGroup.code)
         ? currentGroup.code
@@ -457,6 +567,7 @@
       navigator.clipboard?.writeText(shareText);
       showToast(`🔗 초대 링크와 숫자 코드(${targetCode})가 복사되었습니다!`);
     }
+
     function updateHeaderUI() {
       if (isInLobbyHome) {
         document.getElementById('header-group-name').textContent = '홈 · 내 루틴 라운지';
