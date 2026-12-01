@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
-    <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body class="p-0 sm:p-6">
   <div class="app-shell fixed top-0 left-0 right-0 bottom-0 sm:relative sm:inset-auto w-full min-h-[100vh] min-h-[100lvh] sm:min-h-0 sm:max-w-[420px] sm:h-[840px] sm:max-h-[95vh] sm:rounded-[44px] sm:shadow-[0_28px_70px_-15px_rgba(0,0,0,0.14)] sm:border-[10px] sm:border-[#0A2925] overflow-hidden flex flex-col">
@@ -359,7 +359,7 @@
                 </div>
               </div>
               <div class="flex gap-1.5">
-                <input id="today-diary-input" type="text" placeholder="오늘 루틴을 실천하며 느낀 점을 한 줄로 남겨보세요..." class="flex-1 bg-white border border-black/[0.1] rounded-xl px-3 py-2 text-xs text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+                <input id="today-diary-input" type="text" placeholder="오늘 루틴을 실천하며 느낀 점을 한 줄로 남겨보세요..." class="flex-1 min-w-0 bg-white border border-black/[0.1] rounded-xl px-3 py-2 text-xs text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
                 <button onclick="submitQuickDiary()" class="primary-dark-btn px-3.5 py-2 text-xs font-extrabold rounded-xl shrink-0">
                   기록
                 </button>
@@ -633,7 +633,7 @@
       </button>
     </nav>
     <div id="peer-profile-modal" class="hidden absolute inset-0 bg-black/50 backdrop-blur-xs z-30 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06]">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
         <div class="flex items-center justify-between">
           <span id="peer-modal-badge" class="text-xs font-extrabold bg-[#E2F4F0] text-[#0F3D38] px-2.5 py-1 rounded-full">👤 팀원 프로필</span>
           <button onclick="closePeerProfileModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -674,7 +674,7 @@
       </div>
     </div>
     <div id="friends-list-modal" class="hidden absolute inset-0 bg-black/50 backdrop-blur-xs z-30 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-3.5 max-h-[82vh] flex flex-col border border-black/[0.06]">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-3.5 max-h-[82vh] flex flex-col border border-black/[0.06] overflow-hidden">
         <div class="flex items-center justify-between shrink-0">
           <div class="flex items-center gap-1.5">
             <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">★ 친구 목록 & 1:1 메시지</span>
@@ -684,7 +684,7 @@
         </div>
         <div id="friends-directory-view" class="flex-1 flex flex-col space-y-3 overflow-hidden">
           <div class="flex gap-1.5 shrink-0">
-            <input id="direct-add-friend-input" type="text" maxlength="16" placeholder="닉네임 입력해 친구 추가 & 대화..." class="flex-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+            <input id="direct-add-friend-input" type="text" maxlength="16" placeholder="닉네임 입력해 친구 추가 & 대화..." class="flex-1 min-w-0 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
             <button onclick="addFriendByNicknameInput()" class="primary-dark-btn px-3 py-2 text-xs font-extrabold rounded-xl shrink-0">
               + 추가
             </button>
@@ -704,7 +704,7 @@
           </div>
           <div id="dm-chat-messages" class="flex-1 overflow-y-auto no-scrollbar bg-[#F2FBF9] border border-black/[0.05] rounded-2xl p-3 space-y-2"></div>
           <form onsubmit="sendDirectMessage(event)" class="flex gap-1.5 shrink-0">
-            <input id="dm-message-input" type="text" maxlength="200" placeholder="실시간 1:1 메시지 입력..." class="flex-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+            <input id="dm-message-input" type="text" maxlength="200" placeholder="실시간 1:1 메시지 입력..." class="flex-1 min-w-0 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
             <button type="submit" class="accent-btn px-3.5 py-2 text-xs font-extrabold rounded-xl shrink-0">
               전송
             </button>
@@ -717,7 +717,7 @@
       <p class="text-white/80 text-xs font-bold mt-4">화면을 터치하면 닫힙니다</p>
     </div>
     <div id="clipboard-invite-modal" class="hidden absolute inset-0 bg-black/55 backdrop-blur-xs z-40 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop text-center space-y-4">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop text-center space-y-4 overflow-hidden">
         <div class="w-12 h-12 rounded-2xl bg-[#0F3D38] text-white flex items-center justify-center mx-auto">
           <i data-lucide="sparkles" class="w-6 h-6 text-[#10B981]"></i>
         </div>
@@ -783,7 +783,7 @@
       </div>
     </div>
     <div id="profile-edit-modal" class="hidden absolute inset-0 bg-black/50 backdrop-blur-xs z-30 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4 overflow-hidden">
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold bg-[#E2F4F0] text-[#0F3D38] px-2.5 py-1 rounded-full">👤 내 프로필 설정</span>
           <button onclick="closeProfileModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -840,16 +840,16 @@
       </div>
     </div>
     <div id="routine-form-modal" class="hidden absolute inset-0 bg-black/50 backdrop-blur-xs z-30 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-3.5">
-        <div class="flex items-center justify-between">
+      <div class="bg-white rounded-3xl w-full max-w-[380px] p-5 shadow-xl animate-pop space-y-3.5 overflow-hidden box-border">
+        <div class="flex items-center justify-between gap-2">
           <span id="routine-form-badge" class="text-xs font-extrabold accent-soft-bg px-2.5 py-1 rounded-full">✨ 나만의 루틴 만들기</span>
           <button onclick="closeRoutineFormModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <div class="space-y-2.5">
-          <div>
+          <div class="min-w-0">
             <label class="text-[11px] font-bold text-[#5F5C58]">아이콘 & 루틴 이름</label>
-            <div class="flex gap-1.5 mt-1">
-              <select id="routine-emoji-input" class="bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-2 py-2.5 text-base">
+            <div class="flex items-center gap-1.5 mt-1 min-w-0">
+              <select id="routine-emoji-input" class="shrink-0 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-2 py-2.5 text-base">
                 <option value="📚">📚</option>
                 <option value="💻">💻</option>
                 <option value="🏃🏻‍♂️">🏃🏻‍♂️</option>
@@ -859,17 +859,17 @@
                 <option value="🇬🇧">🇬🇧</option>
                 <option value="⏰">⏰</option>
               </select>
-              <input id="routine-title-input" type="text" maxlength="40" placeholder="예: 아침 코어 스트레칭 15분" class="flex-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2.5 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+              <input id="routine-title-input" type="text" maxlength="40" placeholder="예: 아침 코어 스트레칭 15분" class="flex-1 min-w-0 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2.5 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
             </div>
           </div>
-          <div>
+          <div class="min-w-0">
             <label class="text-[11px] font-bold text-[#5F5C58]">목표 시간</label>
-            <input id="routine-time-input" type="time" value="09:00" class="w-full mt-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+            <input id="routine-time-input" type="time" value="09:00" class="block w-full min-w-0 max-w-full box-border appearance-none mt-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
           </div>
-          <div>
-            <div class="flex items-center justify-between">
+          <div class="min-w-0">
+            <div class="flex items-center justify-between gap-1">
               <label class="text-[11px] font-bold text-[#5F5C58]">반복 요일 설정</label>
-              <div class="flex items-center gap-1">
+              <div class="flex items-center gap-1 shrink-0">
                 <button type="button" onclick="setRoutineDaysPreset('all')" class="text-[10px] font-extrabold text-[#10B981] hover:underline px-1">매일</button>
                 <span class="text-[#94908A] text-[10px]">·</span>
                 <button type="button" onclick="setRoutineDaysPreset('weekday')" class="text-[10px] font-bold text-[#5F5C58] hover:text-[#0F3D38] px-1">평일</button>
@@ -894,7 +894,7 @@
       </div>
     </div>
     <div id="coupon-modal" class="hidden absolute inset-0 bg-black/50 backdrop-blur-xs z-30 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4 border border-black/[0.06]">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">🎫 쉬는 날 쿠폰 (하루 전체 휴식)</span>
           <button onclick="closeRestCouponModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -920,7 +920,7 @@
       </div>
     </div>
     <div id="invite-join-modal" class="hidden absolute inset-0 bg-black/50 backdrop-blur-xs z-30 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4 overflow-hidden">
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold bg-[#E2F4F0] text-[#0F3D38] px-2.5 py-1 rounded-full">🔗 소그룹 방 입장 & 초대</span>
           <button onclick="closeInviteJoinModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -950,7 +950,7 @@
       </div>
     </div>
     <div id="import-mode-modal" class="hidden absolute inset-0 bg-black/45 backdrop-blur-xs z-30 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4 border border-black/[0.06]">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold accent-soft-bg px-2.5 py-1 rounded-full">📥 루틴 가져오기 방식 선택</span>
           <button onclick="closeImportModeModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -978,7 +978,7 @@
       </div>
     </div>
     <div id="routine-verify-modal" class="hidden absolute inset-0 bg-black/45 backdrop-blur-xs z-30 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4 border border-black/[0.06]">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold accent-soft-bg px-2.5 py-1 rounded-full">✅ 루틴 인증하기</span>
           <button onclick="closeRoutineVerifyModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -1020,7 +1020,7 @@
       </div>
     </div>
     <div id="plus-upsell-modal" class="hidden absolute inset-0 bg-black/55 backdrop-blur-xs z-40 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06]">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold bg-[#10B981] text-white px-2.5 py-1 rounded-full">👑 영포티루틴 PLUS 전용</span>
           <button onclick="closePlusUpsellModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -1047,7 +1047,7 @@
       </div>
     </div>
     <div id="create-room-mode-modal" class="hidden absolute inset-0 bg-black/55 backdrop-blur-xs z-40 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06]">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">✨ 새 소그룹 방 만들기</span>
           <button onclick="closeCreateRoomModeModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -1094,7 +1094,7 @@
       </div>
     </div>
     <div id="room-manage-modal" class="hidden absolute inset-0 bg-black/55 backdrop-blur-xs z-40 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] max-h-[82vh] flex flex-col">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] max-h-[82vh] flex flex-col overflow-hidden">
         <div class="flex items-center justify-between shrink-0">
           <div class="flex items-center gap-1.5">
             <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">⚙️ 소그룹 방 관리</span>
@@ -1127,7 +1127,7 @@
             </div>
           </div>
           <div id="manage-room-name-edit-row" class="flex gap-1.5">
-            <input id="manage-room-name-input" type="text" maxlength="24" placeholder="소그룹 방 이름" class="flex-1 bg-white border border-black/[0.08] rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+            <input id="manage-room-name-input" type="text" maxlength="24" placeholder="소그룹 방 이름" class="flex-1 min-w-0 bg-white border border-black/[0.08] rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
             <button id="save-room-profile-btn" type="button" onclick="saveRoomProfileChanges()" class="primary-dark-btn px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0">저장</button>
           </div>
           <p id="room-manage-desc" class="text-[11px] text-[#5F5C58] leading-snug">
@@ -1148,7 +1148,7 @@
       </div>
     </div>
     <div id="kick-confirm-modal" class="hidden absolute inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] text-center">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] text-center overflow-hidden">
         <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-200">
           <i data-lucide="user-x" class="w-6 h-6"></i>
         </div>
@@ -1171,11 +1171,11 @@
     </div>
     <div id="toast-container" class="pointer-events-none absolute top-16 inset-x-4 z-40 flex flex-col items-center gap-2"></div>
   </div>
-    <script src="js/config.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/room.js"></script>
-  <script src="js/routine.js"></script>
-  <script src="js/social.js"></script>
-  <script src="js/report.js"></script>
+  <script src="js/config.js?v=7"></script>
+  <script src="js/auth.js?v=7"></script>
+  <script src="js/room.js?v=7"></script>
+  <script src="js/routine.js?v=7"></script>
+  <script src="js/social.js?v=7"></script>
+  <script src="js/report.js?v=7"></script>
 </body>
 </html>

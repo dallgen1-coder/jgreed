@@ -1,4 +1,4 @@
-    // ================= 0. 나만의 루틴 직접 추가 / 수정 / 삭제 (무료 5개 vs PLUS 무제한) =================
+// ================= 0. 나만의 루틴 직접 추가 / 수정 / 삭제 (무료 5개 vs PLUS 무제한) =================
     async function syncFixedRoutinesToSupabase() {
       persistFixedGroupState();
       upsertSavedRoom({
@@ -17,7 +17,9 @@
         }).eq('id', currentGroup.id);
       }
     }
+
     let selectedRoutineDays = [...ALL_WEEKDAYS];
+
     function renderRoutineDayButtons() {
       document.querySelectorAll('.routine-day-btn').forEach(btn => {
         const d = Number(btn.dataset.day);
@@ -27,6 +29,7 @@
           : 'routine-day-btn py-1.5 rounded-lg text-[11px] font-bold bg-[#F2FBF9] text-[#5F5C58] border border-black/[0.08] transition';
       });
     }
+
     function toggleRoutineDayBtn(btn) {
       const d = Number(btn.dataset.day);
       if (selectedRoutineDays.includes(d)) {
@@ -40,12 +43,14 @@
       }
       renderRoutineDayButtons();
     }
+
     function setRoutineDaysPreset(preset) {
       if (preset === 'weekday') selectedRoutineDays = [1, 2, 3, 4, 5];
       else if (preset === 'weekend') selectedRoutineDays = [6, 0];
       else selectedRoutineDays = [...ALL_WEEKDAYS];
       renderRoutineDayButtons();
     }
+
     function openRoutineFormModal(editId = null) {
       const isFixedMode = isViewingFixedGroupRoom();
       if (isFixedMode && !isCurrentRoomHost()) {
@@ -93,10 +98,12 @@
       document.getElementById('routine-form-modal').classList.remove('hidden');
       setTimeout(() => titleInput.focus(), 50);
     }
+
     function closeRoutineFormModal() {
       editingRoutineId = null;
       document.getElementById('routine-form-modal').classList.add('hidden');
     }
+
     async function saveCustomRoutine() {
       const emoji = document.getElementById('routine-emoji-input').value;
       const rawTitle = document.getElementById('routine-title-input').value.trim();
@@ -157,6 +164,7 @@
       closeRoutineFormModal();
       renderTodayRoutines();
     }
+
     async function deleteCustomRoutine(id) {
       if (isViewingFixedGroupRoom()) {
         if (!isCurrentRoomHost()) {
@@ -173,7 +181,8 @@
         showToast('최소 1개 이상의 루틴은 유지해야 합니다.');
         return;
       }
-      routines = routines.filter(r => r.id !== id);
+      // ★ String 비교로 숫자/문자 ID 불일치 버그 해결
+      routines = routines.filter(r => String(r.id) !== String(id));
       localStorage.setItem('y40_routines', JSON.stringify(routines));
       saveAccountToLocalRegistry();
       renderTodayRoutines();
@@ -188,6 +197,7 @@
       const pct = total === 0 ? 0 : Math.round((done / total) * 100);
       return { pct, done, total };
     }
+
     function updateGroupSplitDashboard(myPct, myDone, myTotal) {
       const splitMyCount = document.getElementById('split-my-count');
       const splitMyPct = document.getElementById('split-my-pct');
@@ -199,7 +209,6 @@
         splitMyStatus.textContent = myTotal === 0 ? '루틴 없음' : myPct === 100 ? '🎯 100% 완주' : myPct > 0 ? '실천 중' : '시작 전';
       }
       if (splitMyBar) splitMyBar.style.width = `${myPct}%`;
-      // 소그룹 멤버 평균 및 완주 인원 계산 (membersList 내 본인 항목을 최신 myPct로 즉시 동기화하여 반영)
       const effectiveMembers = membersList.length > 0
         ? membersList.map(m => {
             const isMe = m.id === currentMember.id || m.nickname === currentMember.nickname;
@@ -221,12 +230,10 @@
         splitGroupStatus.textContent = groupAvgPct === 100 ? '🔥 전원 완주' : `${memberCount}명 참여`;
       }
       if (splitGroupBar) splitGroupBar.style.width = `${groupAvgPct}%`;
-      // 하단 소그룹 현황 카드 게이지도 동시에 동기화
       const groupAvgLabel = document.getElementById('group-avg-label');
       const groupAvgBar = document.getElementById('group-avg-bar');
       if (groupAvgLabel) groupAvgLabel.textContent = `${groupAvgPct}% (완주 ${finishers}/${memberCount}명)`;
       if (groupAvgBar) groupAvgBar.style.width = `${groupAvgPct}%`;
-      // 오늘 그룹 잔디 스냅샷 저장
       if (!isInLobbyHome && currentGroup.code) {
         const today = getTodayStr();
         groupDailyHistory[today] = {
@@ -238,9 +245,9 @@
         localStorage.setItem('y40_group_daily_history', JSON.stringify(groupDailyHistory));
       }
     }
+
     function recordTodayProgressSnapshot() {
       const today = getTodayStr();
-      // 1) 개인 잔디: 순수 '나의 개인 루틴' 달성률 기준 분리 집계
       const todayRoutines = Array.isArray(routines) ? routines.filter(isRoutineActiveToday) : [];
       const personalTotal = todayRoutines.length;
       const personalDone = todayRoutines.filter(r => r.completed && r.completedDate === today).length;
@@ -255,7 +262,6 @@
         };
       }
       localStorage.setItem('y40_daily_history', JSON.stringify(dailyHistory));
-      // 2) 그룹 잔디: 소그룹 모드일 때 팀 평균 달성률 기록
       if (!isInLobbyHome && currentGroup.code) {
         const { pct: myActivePct } = calcMyProgress();
         const effectiveMembers = membersList.length > 0
@@ -277,6 +283,7 @@
       updateBullseyeStreakBadge();
       saveAccountToLocalRegistry();
     }
+
     function renderTodayRoutines() {
       const container = document.getElementById('my-routines-list');
       container.innerHTML = '';
@@ -311,8 +318,8 @@
           actionHtml = `<button onclick="toggleCheckRoutine(${safeIdArg})" class="flex items-center gap-1 bg-[#F2FBF9] hover:bg-[#0F3D38] hover:text-white text-[#0F3D38] border border-black/[0.12] text-xs font-extrabold px-3.5 py-1.5 rounded-xl active:scale-95 transition">인증</button>`;
         }
         const editDeleteBtns = canEditItem
-          ? `<button onclick="openRoutineFormModal(${safeIdArg})" class="text-[#94908A] hover:text-[#0F3D38] ml-1" title="수정"><i data-lucide="pencil" class="w-3 h-3"></i></button>
-             <button onclick="deleteCustomRoutine(${safeIdArg})" class="text-[#94908A] hover:text-rose-500" title="삭제"><i data-lucide="trash-2" class="w-3 h-3"></i></button>`
+          ? `<button type="button" onclick="openRoutineFormModal(${safeIdArg})" class="text-[#94908A] hover:text-[#0F3D38] ml-1 p-0.5" title="수정"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+             <button type="button" onclick="deleteCustomRoutine(${safeIdArg})" class="text-[#94908A] hover:text-rose-500 p-0.5" title="삭제"><i data-lucide="trash-2" class="w-3 h-3"></i></button>`
           : `<span class="text-[10px] font-bold text-[#94908A]">· 방장고정</span>`;
         card.innerHTML = `
           <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -353,7 +360,6 @@
         triggerTargetCelebration(pct === 100);
       }
       if (!isInLobbyHome) {
-        // 본인 멤버 항목의 progress를 즉시 로컬에서도 갱신하여 소그룹 게이지가 지연 없이 차오르도록 반영
         const myIdx = membersList.findIndex(m => m.id === currentMember.id || m.nickname === currentMember.nickname);
         const bioPrefix = currentMember.bio ? `💬 ${currentMember.bio} · ` : '';
         const statusText = `${bioPrefix}${done}/${total} 루틴 완료`;
@@ -379,12 +385,13 @@
       }
       lucide.createIcons();
     }
+
     function renderGroupMembers() {
       const container = document.getElementById('group-members-list');
       const maxCap = getMaxRoomCapacity();
       const capBadge = document.getElementById('group-member-count-badge');
       if (capBadge) {
-        capBadge.textContent = isPlusMember
+        capBadge.textContent = (isPlusMember || currentGroup?.isPlus)
           ? `${membersList.length}/${maxCap}명 (PLUS)`
           : `${membersList.length}/${maxCap}명`;
       }
@@ -446,8 +453,7 @@
         `;
         container.appendChild(card);
       });
-      // 무료 플랜 3명 정원 안내 및 PLUS 6명 확장 유도 카드
-      if (!isPlusMember && membersList.length >= 3) {
+      if (!isPlusMember && !currentGroup?.isPlus && membersList.length >= 3) {
         const upsellBox = document.createElement('div');
         upsellBox.className = 'p-3 rounded-xl bg-[#10B981]/[0.08] border border-[#10B981]/25 flex items-center justify-between gap-2';
         upsellBox.innerHTML = `
@@ -460,6 +466,7 @@
         container.appendChild(upsellBox);
       }
     }
+
     function renderLiveFeeds() {
       const list = document.getElementById('live-feed-list');
       list.innerHTML = '';
@@ -479,6 +486,7 @@
         list.appendChild(item);
       });
     }
+
     async function pushFeedToBackend(feedObj) {
       if (isInLobbyHome) return;
       const isPriv = Boolean(feedObj.isPrivate);
@@ -505,10 +513,12 @@
         }
       }
     }
+
     // ================= 4. 루틴 인증(사진 / 체크) & 상호작용 =================
     let verifyingRoutineId = null;
     let verifyingPhotoFile = null;
     let verifyingPhotoPreviewUrl = '';
+
     function setFixedGroupRoutineStatus(routineId, statusObj) {
       const today = getTodayStr();
       if (!groupMemberChecks[currentGroup.code]) groupMemberChecks[currentGroup.code] = {};
@@ -516,6 +526,7 @@
       groupMemberChecks[currentGroup.code][today][String(routineId)] = statusObj;
       persistFixedGroupState();
     }
+
     function toggleCheckRoutine(id) {
       const activeList = getActiveRoutinesList();
       const target = activeList.find(r => String(r.id) === String(id));
@@ -545,6 +556,7 @@
       }
       openRoutineVerifyModal(target);
     }
+
     function openRoutineVerifyModal(routineObj) {
       verifyingRoutineId = routineObj.id;
       verifyingPhotoFile = null;
@@ -557,15 +569,18 @@
       document.getElementById('routine-verify-modal').classList.remove('hidden');
       lucide.createIcons();
     }
+
     function closeRoutineVerifyModal() {
       verifyingRoutineId = null;
       verifyingPhotoFile = null;
       verifyingPhotoPreviewUrl = '';
       document.getElementById('routine-verify-modal').classList.add('hidden');
     }
+
     function triggerRoutinePhotoPicker() {
       document.getElementById('routine-verify-photo-input').click();
     }
+
     function resetRoutineVerifyPhotoStep() {
       verifyingPhotoFile = null;
       verifyingPhotoPreviewUrl = '';
@@ -573,6 +588,7 @@
       document.getElementById('verify-photo-preview-box').classList.add('hidden');
       document.getElementById('verify-choice-buttons').classList.remove('hidden');
     }
+
     function handleRoutineVerifyPhotoSelect(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -582,6 +598,7 @@
       document.getElementById('verify-choice-buttons').classList.add('hidden');
       document.getElementById('verify-photo-preview-box').classList.remove('hidden');
     }
+
     async function confirmCheckOnlyVerification() {
       const activeList = getActiveRoutinesList();
       const target = activeList.find(r => String(r.id) === String(verifyingRoutineId));
@@ -609,15 +626,30 @@
       await pushFeedToBackend({ author: currentMember.nickname, text: `[${target.title}] 체크 인증 완료! ☑️`, isPrivate: false });
       showToast(`☑️ '${target.title}' 체크 인증 완료!`);
     }
+
     async function submitPhotoVerification() {
       const activeList = getActiveRoutinesList();
       const target = activeList.find(r => String(r.id) === String(verifyingRoutineId));
       if (!target || !verifyingPhotoFile) return;
       const btn = document.getElementById('submit-photo-verify-btn');
-      btn.textContent = '사진 업로드 중...';
+      btn.textContent = '사진 압축 및 업로드 중...';
       btn.disabled = true;
       let finalPhotoUrl = null;
-      if (sb) {
+      try {
+        if (typeof compressImageFile === 'function') {
+          const { blob, dataUrl } = await compressImageFile(verifyingPhotoFile, 720, 0.72);
+          if (sb) {
+            const fileName = `verify_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+            const { error } = await sb.storage.from('routine-photos').upload(fileName, blob, { contentType: 'image/jpeg' });
+            if (!error) {
+              const { data } = sb.storage.from('routine-photos').getPublicUrl(fileName);
+              finalPhotoUrl = data?.publicUrl || null;
+            }
+          }
+          if (!finalPhotoUrl) finalPhotoUrl = dataUrl;
+        }
+      } catch (e) {}
+      if (!finalPhotoUrl && sb) {
         const fileExt = verifyingPhotoFile.name.split('.').pop();
         const fileName = `verify_${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
         const { error } = await sb.storage.from('routine-photos').upload(fileName, verifyingPhotoFile);
@@ -663,6 +695,7 @@
       });
       showToast(`📸 '${target.title}' 사진 인증 완료!`);
     }
+
     async function triggerPeerAction(peerId, name, type) {
       const el = document.getElementById(`peer-card-${peerId}`);
       if (el) { el.classList.remove('animate-poke'); void el.offsetWidth; el.classList.add('animate-poke'); }
@@ -671,6 +704,7 @@
       showToast(text);
       await pushFeedToBackend({ author: currentMember.nickname, text, isPrivate: false });
     }
+
     function switchReportGrassTab(mode) {
       reportGrassMode = mode === 'group' ? 'group' : 'personal';
       const pBtn = document.getElementById('grass-tab-personal');
@@ -685,27 +719,33 @@
       }
       renderReportAndDiary();
     }
+
     function openRoomManageModal() {
       if (isInLobbyHome) return;
       renderRoomManageModal();
       document.getElementById('room-manage-modal').classList.remove('hidden');
       lucide.createIcons();
     }
+
     function closeRoomManageModal() {
       document.getElementById('room-manage-modal').classList.add('hidden');
     }
+
     let tempManageRoomAvatar = '🎯';
     let tempManageRoomPhotoFile = null;
+
     function triggerManageRoomPhoto() {
       const input = document.getElementById('manage-room-photo-input');
       if (input) input.click();
     }
+
     function selectManageRoomEmoji(emoji) {
       tempManageRoomAvatar = emoji;
       tempManageRoomPhotoFile = null;
       const prev = document.getElementById('manage-room-avatar-preview');
       if (prev) prev.innerHTML = escapeHtml(emoji);
     }
+
     function handleManageRoomPhotoSelect(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -714,6 +754,7 @@
       const prev = document.getElementById('manage-room-avatar-preview');
       if (prev) prev.innerHTML = `<img src="${escapeHtml(url)}" class="w-full h-full object-cover" />`;
     }
+
     async function saveRoomProfileChanges() {
       const newName = document.getElementById('manage-room-name-input').value.trim() || currentGroup.name;
       const btn = document.getElementById('save-room-profile-btn');
@@ -751,6 +792,7 @@
       renderRoomManageModal();
       showToast('✅ 소그룹 이미지와 이름이 변경되었습니다!');
     }
+
     function renderRoomManageModal() {
       const amIHost = isCurrentRoomHost();
       const hostNick = (currentGroup.hostNickname || '').trim();
@@ -807,6 +849,7 @@
         kickedBox.classList.add('hidden');
       }
     }
+
     async function unkickMemberFromRoom(nickname) {
       if (!isCurrentRoomHost()) return;
       const nextKicked = (currentGroup.kickedUsers || []).filter(n => n !== nickname);
@@ -818,7 +861,9 @@
       renderRoomManageModal();
       showToast(`🔓 '${nickname}'님의 재입장 차단이 해제되었습니다.`);
     }
+
     let pendingKickTarget = null;
+
     function kickMemberFromRoom(memberId, memberNickname) {
       if (!isCurrentRoomHost()) {
         showToast('👑 방장만 멤버를 내보낼 수 있습니다.');
@@ -829,10 +874,12 @@
       document.getElementById('kick-confirm-modal').classList.remove('hidden');
       lucide.createIcons();
     }
+
     function closeKickConfirmModal() {
       pendingKickTarget = null;
       document.getElementById('kick-confirm-modal').classList.add('hidden');
     }
+
     async function confirmKickMemberAction() {
       if (!pendingKickTarget || !isCurrentRoomHost()) {
         closeKickConfirmModal();
@@ -860,6 +907,7 @@
       }
       showToast(`🚫 '${memberNickname}'님을 내보내고 재입장을 차단했습니다.`);
     }
+
     function toggleDiaryPrivacy() {
       isDiaryPrivate = !isDiaryPrivate;
       const btn = document.getElementById('diary-privacy-toggle');
@@ -869,16 +917,17 @@
         : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#E2F4F0] text-[#5F5C58] transition flex items-center gap-1';
       txt.textContent = isDiaryPrivate ? '나만 보기 🔒' : '그룹 공유';
     }
+
     function selectQuickMood(emoji, btn) {
       selectedQuickMood = emoji;
       document.querySelectorAll('.quick-mood-btn').forEach(b => b.className = 'quick-mood-btn p-1 rounded-lg opacity-50');
       btn.className = 'quick-mood-btn p-1 rounded-lg bg-white border border-black/20';
     }
+
     async function submitQuickDiary() {
       const input = document.getElementById('today-diary-input');
       const val = input.value.trim();
       if (!val) return;
-      // 버튼 텍스트로 현재 나만 보기 상태인지 한 번 더 이중 확인
       const btnText = document.getElementById('diary-privacy-text')?.textContent || '';
       const privateFlag = Boolean(isDiaryPrivate || btnText.includes('나만 보기'));
       input.value = '';
@@ -889,6 +938,7 @@
       });
       showToast(privateFlag ? '🔒 나만 보기 다이어리에 기록되었습니다.' : '✨ 소그룹 피드에 공유되었습니다.');
     }
+
     function openRestCouponModal() {
       if (restCoupons <= 0) {
         showToast('잔여 쉬는 날 쿠폰이 없습니다.');
@@ -908,6 +958,7 @@
       document.getElementById('coupon-modal').classList.remove('hidden');
       lucide.createIcons();
     }
+
     async function applyFullDayRestCoupon() {
       if (restCoupons <= 0) {
         showToast('잔여 쉬는 날 쿠폰이 없습니다.');
@@ -954,4 +1005,5 @@
       });
       showToast('🌴 쉬는 날 쿠폰 1장 사용 완료! 오늘 모든 루틴이 휴식 처리되었습니다.');
     }
+
     function closeRestCouponModal() { document.getElementById('coupon-modal').classList.add('hidden'); }
