@@ -167,40 +167,52 @@
       renderTodayRoutines();
     }
 
-    async function deleteCustomRoutine(id) {
-      if (isViewingFixedGroupRoom()) {
-        if (!isCurrentRoomHost()) {
-          showToast('🔒 방장만 고정 루틴을 삭제할 수 있습니다.');
-          return;
-        }
-        currentGroup.fixedRoutines = (currentGroup.fixedRoutines || []).filter(r => String(r.id) !== String(id));
-        await syncFixedRoutinesToSupabase();
-        renderTodayRoutines();
-        showToast('🗑️ 고정 루틴이 삭제되었습니다.');
-        return;
-      }
-
-      const targetIdStr = String(id).trim();
-      const beforeLen = routines.length;
-      const filtered = routines.filter(r => String(r.id).trim() !== targetIdStr);
-
-      if (filtered.length === beforeLen && targetIdStr.startsWith('idx_')) {
-        const removeIdx = Number(targetIdStr.replace('idx_', ''));
-        if (!Number.isNaN(removeIdx)) {
-          filtered.splice(removeIdx, 1);
-        }
-      }
-
-      routines.length = 0;
-      routines.push(...filtered);
-      localStorage.setItem('y40_routines', JSON.stringify(routines));
-      if (typeof saveAccountToLocalRegistry === 'function') {
-        saveAccountToLocalRegistry();
-      }
-
-      renderTodayRoutines();
-      showToast('🗑️ 루틴이 삭제되었습니다.');
+    async function deleteCustomRoutine(id, fallbackIndex = -1) {
+  if (isViewingFixedGroupRoom()) {
+    if (!isCurrentRoomHost()) {
+      showToast('🔒 방장만 고정 루틴을 삭제할 수 있습니다.');
+      return;
     }
+    currentGroup.fixedRoutines = (currentGroup.fixedRoutines || []).filter(
+      (r, idx) => String(r.id) !== String(id) && idx !== fallbackIndex
+    );
+    await syncFixedRoutinesToSupabase();
+    renderTodayRoutines();
+    showToast('🗑️ 고정 루틴이 삭제되었습니다.');
+    return;
+  }
+
+  const targetIdStr = String(id ?? '').trim();
+  const beforeLen = routines.length;
+
+  // 1차: ID 일치 항목 제거
+  let filtered = routines.filter(r => String(r.id ?? '').trim() !== targetIdStr);
+
+  // 2차: ID로 지워지지 않았을 경우 화면상의 인덱스(fallbackIndex)로 강제 제거
+  if (filtered.length === beforeLen && fallbackIndex >= 0) {
+    const activeList = getActiveRoutinesList();
+    const targetObj = activeList[fallbackIndex];
+    if (targetObj) {
+      filtered = routines.filter(r => r !== targetObj);
+    }
+  }
+
+  routines = filtered;
+  localStorage.setItem('y40_routines', JSON.stringify(routines));
+
+  // 로그인 상태라면 Supabase dc_users 테이블에도 삭제된 배열 즉시 반영
+  if (typeof saveAccountToLocalRegistry === 'function') {
+    saveAccountToLocalRegistry();
+  }
+  if (typeof sb !== 'undefined' && sb && currentMember?.nickname && currentMember?.password) {
+    await sb.from('dc_users')
+      .update({ routines: routines, updated_at: new Date().toISOString() })
+      .eq('nickname', currentMember.nickname);
+  }
+
+  renderTodayRoutines();
+  showToast('🗑️ 루틴이 삭제되었습니다.');
+}
 
     // ================= 3. 루틴 & 멤버 렌더링 =================
     function calcMyProgress() {
@@ -351,9 +363,9 @@
           actionHtml = `<button onclick="toggleCheckRoutine(${safeIdArg})" class="flex items-center gap-1 bg-[#F2FBF9] hover:bg-[#0F3D38] hover:text-white text-[#0F3D38] border border-black/[0.12] text-xs font-extrabold px-3.5 py-1.5 rounded-xl active:scale-95 transition">인증</button>`;
         }
         const editDeleteBtns = canEditItem
-          ? `<button type="button" onclick="event.stopPropagation(); openRoutineFormModal(${safeIdArg})" class="text-[#94908A] hover:text-[#0F3D38] ml-1 p-1.5 [&>svg]:pointer-events-none" title="수정"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-             <button type="button" onclick="event.stopPropagation(); deleteCustomRoutine(${safeIdArg})" class="text-[#94908A] hover:text-rose-500 p-1.5 [&>svg]:pointer-events-none" title="삭제"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`
-          : `<span class="text-[10px] font-bold text-[#94908A]">· 방장고정</span>`;
+  ? `<button type="button" onclick="event.stopPropagation(); openRoutineFormModal(${safeIdArg})" class="text-[#94908A] hover:text-[#0F3D38] ml-1 p-1.5 [&>svg]:pointer-events-none" title="수정"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+     <button type="button" onclick="event.stopPropagation(); deleteCustomRoutine(${safeIdArg}, ${idx})" class="text-[#94908A] hover:text-rose-500 p-1.5 [&>svg]:pointer-events-none" title="삭제"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`
+  : `<span class="text-[10px] font-bold text-[#94908A]">· 방장고정</span>`;
         card.innerHTML = `
           <div class="flex items-center gap-3 min-w-0 flex-1">
             <button onclick="toggleCheckRoutine(${safeIdArg})" class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition ${r.completed ? 'bg-[#10B981] text-white' : 'border-2 border-neutral-300 hover:border-[#0F3D38]'}">
