@@ -56,6 +56,7 @@
         const { data: created } = await sb.from('groups').insert([{
           name: currentGroup.name,
           invite_code: currentGroup.code,
+          is_plus: Boolean(isPlusMember),
           routine_mode: currentGroup.routineMode || 'PERSONAL_SHARE',
           host_nickname: currentGroup.hostNickname || currentMember.nickname || '',
           fixed_routines: currentGroup.fixedRoutines || [],
@@ -393,10 +394,12 @@
 
     async function createNewGroupRoom(routineMode = 'FIXED_GROUP', customTitle = '', roomAvatar = '🎯') {
       const randomCode = generateNumeric6Code();
+      const roomIsPlus = Boolean(isPlusMember);
       currentGroup.code = randomCode;
       currentGroup.name = customTitle || `소그룹 (${randomCode})`;
       currentGroup.avatar = roomAvatar || '🎯';
       currentGroup.id = null;
+      currentGroup.isPlus = roomIsPlus;
       currentGroup.routineMode = routineMode;
       currentGroup.hostNickname = currentMember.nickname || '게스트';
       currentGroup.fixedRoutines = [];
@@ -417,6 +420,7 @@
         const insertPayload = {
           name: currentGroup.name,
           invite_code: randomCode,
+          is_plus: roomIsPlus,
           routine_mode: routineMode,
           host_nickname: currentGroup.hostNickname,
           fixed_routines: []
@@ -442,7 +446,8 @@
         updateHeaderUI();
       }
       const modeDesc = routineMode === 'FIXED_GROUP' ? '그룹 고정 스케줄 방' : '개인 스케줄 공유 방';
-      showToast(`✨ ${modeDesc}(${randomCode})이 개설되었습니다!`);
+      const capDesc = roomIsPlus ? ' · PLUS 최대 6명' : ' · 최대 3명';
+      showToast(`✨ ${modeDesc}(${randomCode}${capDesc})이 개설되었습니다!`);
     }
 
     async function joinGroupWithCode(overrideCode = null) {
@@ -462,6 +467,7 @@
           const { data: created } = await sb.from('groups').insert([{
             name: `소그룹 (${code})`,
             invite_code: code,
+            is_plus: Boolean(isPlusMember),
             routine_mode: 'PERSONAL_SHARE',
             host_nickname: currentMember.nickname || '',
             fixed_routines: []
