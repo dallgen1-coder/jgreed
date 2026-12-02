@@ -7,8 +7,8 @@
       const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
       document.getElementById('apple-touch-icon').href = iconUrl;
       const manifest = {
-        name: '타겟루틴 - 실시간 그룹 루틴',
-        short_name: '타겟루틴',
+        name: '영포티루틴 - 실시간 그룹 루틴',
+        short_name: '영포티루틴',
         start_url: window.location.pathname,
         display: 'standalone',
         background_color: '#F2FBF9',
@@ -76,7 +76,7 @@
           statusPill.className = 'text-[11px] font-extrabold text-[#10B981] bg-[#10B981]/15 px-2.5 py-1 rounded-full';
         }
         if (mainBtn) {
-          mainBtn.textContent = '✅ 타겟루틴 PLUS 이용중 (해지하기)';
+          mainBtn.textContent = '✅ 영포티루틴 PLUS 이용중 (해지하기)';
           mainBtn.className = 'w-full py-3 bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs rounded-2xl transition';
           mainBtn.onclick = cancelPlusMembership;
         }
@@ -89,7 +89,7 @@
           statusPill.className = 'text-[11px] font-bold text-neutral-300 bg-white/10 px-2.5 py-1 rounded-full';
         }
         if (mainBtn) {
-          mainBtn.textContent = '월 1,900원으로 타겟루틴 PLUS 시작하기 🚀';
+          mainBtn.textContent = '월 1,900원으로 영포티루틴 PLUS 시작하기 🚀';
           mainBtn.className = 'accent-btn w-full py-3.5 font-extrabold text-xs rounded-2xl shadow-lg';
           mainBtn.onclick = activatePlusMembership;
         }
@@ -107,7 +107,7 @@
       localStorage.setItem('y40_coupons', String(restCoupons));
       saveAccountToLocalRegistry();
       updatePlusUI();
-      showToast('🎉 타겟루틴 PLUS(월 1,900원)가 활성화되었습니다! 계획 무제한 · 유료 루틴 · 방 정원 6명 확장!');
+      showToast('🎉 영포티루틴 PLUS(월 1,900원)가 활성화되었습니다! 계획 무제한 · 유료 루틴 · 방 정원 6명 확장!');
     }
     function cancelPlusMembership() {
       isPlusMember = false;
