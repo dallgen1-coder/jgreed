@@ -114,7 +114,7 @@
       if (item.isPaid && !isPlusMember) {
         openPlusUpsellModal(
           `'${item.title}' 유료 루틴 잠금 해제`,
-          '월 1,900원 영포티루틴 PLUS 멤버십에 가입하면 마켓의 모든 유료 프리미엄 루틴을 추가 결제 없이 가져올 수 있습니다.'
+          '월 1,900원 타겟루틴 PLUS 멤버십에 가입하면 마켓의 모든 유료 프리미엄 루틴을 추가 결제 없이 가져올 수 있습니다.'
         );
         return;
       }
@@ -280,7 +280,7 @@
         const captionEl = document.getElementById('grass-mode-caption');
         if (captionEl) {
           captionEl.textContent = reportGrassMode === 'group'
-            ? '소그룹 멤버 전체 평균 달성률(최근 35일) 기록입니다.'
+            ? '그룹 멤버 전체 평균 달성률(최근 35일) 기록입니다.'
             : '나의 개인 루틴 일별 달성률(최근 35일) 기록입니다.';
         }
         const cells = [];
