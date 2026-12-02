@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>영포티루틴 - 실시간 소그룹 초대 & 루틴</title>
+  <title>타겟루틴 - 실시간 그룹 초대 & 루틴</title>
   <meta id="meta-theme-color" name="theme-color" content="#0F3D38" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="영포티루틴" />
+  <meta name="apple-mobile-web-app-title" content="타겟루틴" />
   <link id="pwa-manifest" rel="manifest" />
   <link id="apple-touch-icon" rel="apple-touch-icon" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -24,7 +24,7 @@
     <div class="grain-overlay pointer-events-none absolute inset-0 z-50"></div>
     <div id="app-splash-screen" class="safe-top-splash absolute inset-0 z-50 bg-[#0F3D38] text-white flex flex-col items-center justify-between px-7 pb-14 transition-opacity duration-500">
       <div class="w-full flex items-center justify-between text-[11px] font-bold text-neutral-400">
-        <span>YOUNG40 ROUTINE</span>
+        <span>TARGET ROUTINE</span>
         <span class="text-[#10B981] font-extrabold">● LIVE SYNC</span>
       </div>
       <div class="flex flex-col items-center text-center space-y-5">
@@ -62,9 +62,9 @@
 </svg>
         </div>
         <div class="space-y-1.5">
-          <h1 class="text-2xl font-extrabold tracking-tight text-white">영포티루틴</h1>
+          <h1 class="text-2xl font-extrabold tracking-tight text-white">타겟루틴</h1>
           <p class="text-xs text-neutral-300 font-medium leading-relaxed">
-            작은 습관이 만드는 단단한 하루,<br/>소그룹과 함께하는 실시간 루틴 라운지
+            작은 습관이 만드는 단단한 하루,<br/>그룹과 함께하는 실시간 루틴 라운지
           </p>
         </div>
         <div class="w-48 space-y-2 pt-2">
@@ -86,7 +86,7 @@
             <span id="banner-copied-code" class="bg-white/15 px-1.5 py-0.5 rounded font-mono tracking-wider text-[#10B981]"></span>
           </p>
           <p class="text-neutral-300 leading-snug">
-            홈 화면에 추가한 <b>영포티루틴 앱</b>을 열면 원클릭으로 방에 입장해요! (처음이라면 <b>공유 → 홈 화면에 추가</b>)
+            홈 화면에 추가한 <b>타겟루틴 앱</b>을 열면 원클릭으로 방에 입장해요! (처음이라면 <b>공유 → 홈 화면에 추가</b>)
           </p>
         </div>
         <button onclick="document.getElementById('invite-safari-banner').classList.add('hidden')" class="p-0.5 text-white/70 hover:text-white shrink-0">
@@ -107,7 +107,7 @@
         <button id="header-home-btn" onclick="goToLobbyHome()" class="hidden px-2 py-1 bg-[#E2F4F0] hover:bg-neutral-200 text-[#0F3D38] text-[10px] font-extrabold rounded-lg shrink-0 transition active:scale-95" title="홈(방 목록)으로 나가기">
           🏠 홈
         </button>
-        <div id="header-room-avatar-box" onclick="openRoomManageModal()" class="hidden w-8 h-8 rounded-xl bg-[#0F3D38] text-white border border-black/10 flex items-center justify-center text-base overflow-hidden shrink-0 cursor-pointer shadow-2xs" title="소그룹 이미지 변경">
+        <div id="header-room-avatar-box" onclick="openRoomManageModal()" class="hidden w-8 h-8 rounded-xl bg-[#0F3D38] text-white border border-black/10 flex items-center justify-center text-base overflow-hidden shrink-0 cursor-pointer shadow-2xs" title="그룹 이미지 변경">
           🎯
         </div>
         <div id="header-brand-icon" class="w-9 h-9 rounded-xl bg-[#CCFBF1] border border-[#10B981]/30 flex items-center justify-center p-1 shrink-0 shadow-2xs">
@@ -287,7 +287,7 @@
             <div class="flex items-center justify-between">
               <div>
                 <div class="flex items-center gap-1.5">
-                  <h2 class="text-[14px] font-extrabold text-[#0F3D38] tracking-tight">📌 내가 참여 중인 소그룹 방</h2>
+                  <h2 class="text-[14px] font-extrabold text-[#0F3D38] tracking-tight">📌 내가 참여 중인 그룹 방</h2>
                   <span id="saved-rooms-count-badge" class="text-[10px] font-extrabold bg-[#E2F4F0] text-[#0F3D38] px-2 py-0.5 rounded-full tabular-nums">0개</span>
                 </div>
                 <p class="text-[11px] text-[#94908A] mt-0.5">한 번 입장한 방은 자동 저장되며, 터치하면 즉시 재입장합니다</p>
@@ -299,7 +299,7 @@
             <div id="saved-rooms-list" class="space-y-2"></div>
             <div class="grid grid-cols-2 gap-2 pt-1">
               <button onclick="openCreateRoomModeModal()" class="py-2.5 px-3 bg-[#F2FBF9] hover:bg-[#E2F4F0] border border-black/[0.08] text-[#0F3D38] font-extrabold text-xs rounded-xl transition">
-                ✨ 새 소그룹 방 만들기
+                ✨ 새 그룹 방 만들기
               </button>
               <button onclick="openInviteJoinModal()" class="py-2.5 px-3 bg-[#F2FBF9] hover:bg-[#E2F4F0] border border-black/[0.08] text-[#0F3D38] font-extrabold text-xs rounded-xl transition">
                 🔑 초대코드로 입장
@@ -312,10 +312,10 @@
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <h2 class="text-[14px] font-extrabold text-[#0F3D38] tracking-tight">소그룹 실시간 현황</h2>
+                  <h2 class="text-[14px] font-extrabold text-[#0F3D38] tracking-tight">그룹 실시간 현황</h2>
                   <span id="group-member-count-badge" class="text-[10px] font-bold bg-[#E2F4F0] text-[#5F5C58] px-2 py-0.5 rounded-full tabular-nums">1/3명</span>
                 </div>
-                <p class="text-[11px] text-[#94908A] mt-0.5">팀원 프로필 터치 시 상세 보기 · 친구 추가 · 1:1 메시지</p>
+                <p class="text-[11px] text-[#94908A] mt-0.5">팀원 프로필 터치 시 상세 보기 · 친구 요청 · 1:1 메시지</p>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button onclick="openRoomManageModal()" class="px-2.5 py-1.5 bg-white hover:bg-neutral-100 border border-black/[0.1] text-[#0F3D38] rounded-xl text-xs font-bold flex items-center gap-1 transition">
@@ -381,7 +381,7 @@
         <div id="explore-market-view" class="space-y-3">
           <div id="market-plus-banner" class="bg-[#0F3D38] text-white rounded-2xl p-3 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <p class="text-[11px] font-extrabold text-[#10B981]">✨ 영포티루틴 PLUS 혜택</p>
+              <p class="text-[11px] font-extrabold text-[#10B981]">✨ 타겟루틴 PLUS 혜택</p>
               <p id="market-plus-banner-text" class="text-[11px] text-neutral-200 truncate mt-0.5">월 1,900원으로 모든 유료 프리미엄 루틴 무제한 잠금 해제!</p>
             </div>
             <button id="market-plus-banner-btn" onclick="switchTab('plus')" class="accent-btn px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold shrink-0">
@@ -547,12 +547,12 @@
       <section id="tab-plus" class="hidden p-4 space-y-4">
         <div class="bg-[#0F3D38] rounded-3xl p-5 text-white shadow-md relative overflow-hidden space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-[10px] font-extrabold bg-[#10B981] text-white px-2.5 py-1 rounded-full">영포티루틴 PLUS</span>
+            <span class="text-[10px] font-extrabold bg-[#10B981] text-white px-2.5 py-1 rounded-full">타겟루틴 PLUS</span>
             <span id="plus-status-pill" class="text-[11px] font-bold text-neutral-300 bg-white/10 px-2.5 py-1 rounded-full">현재: 무료 플랜</span>
           </div>
           <div>
             <h2 class="text-lg font-extrabold tracking-tight leading-snug">커피 반 잔 가격으로<br/>루틴 제한을 모두 해제하세요</h2>
-            <p class="text-xs text-neutral-300 mt-1">계획 개수 제한 없이, 프리미엄 유료 루틴과 정예 소그룹 방까지 한 번에!</p>
+            <p class="text-xs text-neutral-300 mt-1">계획 개수 제한 없이, 프리미엄 유료 루틴과 정예 그룹 방까지 한 번에!</p>
           </div>
           <div class="bg-white/[0.08] border border-white/[0.1] rounded-2xl p-3.5 flex items-baseline justify-between">
             <div>
@@ -564,7 +564,7 @@
             </div>
           </div>
           <button id="plus-subscribe-main-btn" onclick="activatePlusMembership()" class="accent-btn w-full py-3.5 font-extrabold text-xs rounded-2xl shadow-lg">
-            월 1,900원으로 영포티루틴 PLUS 시작하기 🚀
+            월 1,900원으로 타겟루틴 PLUS 시작하기 🚀
           </button>
         </div>
         <div class="surface-card rounded-2xl p-4 space-y-3">
@@ -592,7 +592,7 @@
             </div>
             <div class="py-2.5 flex items-center justify-between gap-2">
               <div>
-                <p class="font-extrabold text-[#0F3D38]">👥 소그룹 방 최대 정원</p>
+                <p class="font-extrabold text-[#0F3D38]">👥 그룹 방 최대 정원</p>
                 <p class="text-[11px] text-[#94908A]">밀도 있는 상호 피드백 & 인증</p>
               </div>
               <div class="text-right shrink-0">
@@ -662,7 +662,7 @@
         </div>
         <div id="peer-modal-actions" class="grid grid-cols-3 gap-1.5">
           <button id="peer-friend-toggle-btn" onclick="toggleFriendFromModal()" class="py-2.5 bg-[#E2F4F0] hover:bg-neutral-200 text-[#0F3D38] font-extrabold text-[11px] rounded-xl transition">
-            ★ 친구 추가
+            ➕ 친구 요청
           </button>
           <button onclick="openDmFromPeerModal()" class="primary-dark-btn py-2.5 font-extrabold text-[11px] rounded-xl">
             💬 1:1 메시지
@@ -684,12 +684,31 @@
         </div>
         <div id="friends-directory-view" class="flex-1 flex flex-col space-y-3 overflow-hidden">
           <div class="flex gap-1.5 shrink-0">
-            <input id="direct-add-friend-input" type="text" maxlength="16" placeholder="닉네임 입력해 친구 추가 & 대화..." class="flex-1 min-w-0 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+            <input id="direct-add-friend-input" type="text" maxlength="16" placeholder="닉네임 입력해 친구 요청 보내기..." class="flex-1 min-w-0 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
             <button onclick="addFriendByNicknameInput()" class="primary-dark-btn px-3 py-2 text-xs font-extrabold rounded-xl shrink-0">
-              + 추가
+              + 요청
             </button>
           </div>
-          <div id="friends-list-container" class="flex-1 overflow-y-auto no-scrollbar space-y-2 py-1"></div>
+          <div class="flex-1 overflow-y-auto no-scrollbar space-y-3 py-1">
+            <div id="incoming-friend-requests-box" class="hidden bg-[#10B981]/[0.07] border border-[#10B981]/25 rounded-2xl p-2.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-extrabold text-[#0F3D38]">📩 받은 친구 요청</span>
+                <span id="incoming-requests-count" class="text-[10px] font-extrabold bg-[#10B981] text-white px-1.5 py-0.5 rounded-full tabular-nums">0</span>
+              </div>
+              <div id="incoming-friend-requests-list" class="space-y-1.5"></div>
+            </div>
+            <div id="sent-friend-requests-box" class="hidden bg-[#F2FBF9] border border-black/[0.07] rounded-2xl p-2.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-extrabold text-[#5F5C58]">⏳ 보낸 친구 요청 (수락 대기중)</span>
+                <span id="sent-requests-count" class="text-[10px] font-bold bg-[#E2F4F0] text-[#5F5C58] px-1.5 py-0.5 rounded-full tabular-nums">0</span>
+              </div>
+              <div id="sent-friend-requests-list" class="space-y-1.5"></div>
+            </div>
+            <div class="space-y-1.5">
+              <p class="text-[11px] font-extrabold text-[#0F3D38] px-0.5">👥 내 친구 목록</p>
+              <div id="friends-list-container" class="space-y-2"></div>
+            </div>
+          </div>
           <button onclick="copyInviteInfo()" class="w-full py-2.5 bg-[#E2F4F0] hover:bg-neutral-200 text-[#0F3D38] font-extrabold text-xs rounded-xl shrink-0 transition">
             🔗 현재 방 초대코드(<span id="friends-modal-code" class="tabular-nums">202601</span>) 복사해서 친구 부르기
           </button>
@@ -723,7 +742,7 @@
         </div>
         <div class="space-y-1">
           <span class="text-[10px] font-extrabold accent-soft-bg px-2.5 py-0.5 rounded-full">📩 초대코드 감지됨</span>
-          <h3 class="text-base font-extrabold text-[#0F3D38] pt-1">소그룹 스터디룸에 바로 입장할까요?</h3>
+          <h3 class="text-base font-extrabold text-[#0F3D38] pt-1">그룹 스터디룸에 바로 입장할까요?</h3>
           <p class="text-xs text-[#5F5C58]">초대 링크의 숫자 6자리 코드가 확인되었습니다</p>
         </div>
         <div id="detected-invite-code" class="text-2xl font-extrabold font-mono tracking-widest text-[#0F3D38] bg-[#F2FBF9] border border-black/[0.08] py-2.5 rounded-2xl">
@@ -743,7 +762,7 @@
       <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-3.5 max-h-[88vh] overflow-y-auto no-scrollbar">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-xl bg-[#0F3D38] text-white font-extrabold text-[11px] flex items-center justify-center">Y40</div>
+            <div class="w-8 h-8 rounded-xl bg-[#0F3D38] text-white font-extrabold text-[11px] flex items-center justify-center">TR</div>
             <div>
               <h3 class="text-sm font-extrabold text-[#0F3D38]">간편 닉네임 입장 · 로그인</h3>
               <p class="text-[10px] text-[#94908A]">로그인 상태 유지 및 기기 내 계정 저장/전환</p>
@@ -761,7 +780,7 @@
         <div class="space-y-2.5">
           <div>
             <label class="text-[11px] font-bold text-[#5F5C58]">닉네임</label>
-            <input id="login-nick-input" type="text" maxlength="16" placeholder="예: 영포티갓생러" class="w-full mt-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2.5 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+            <input id="login-nick-input" type="text" maxlength="16" placeholder="예: 타겟갓생러" class="w-full mt-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2.5 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
           </div>
           <div>
             <label class="text-[11px] font-bold text-[#5F5C58]">비밀번호 (숫자/문자 4자리 이상)</label>
@@ -825,7 +844,7 @@
             <input id="profile-pw-input" type="password" maxlength="20" placeholder="비밀번호 설정 또는 변경" class="w-full mt-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
           </div>
           <div>
-            <label class="text-[11px] font-bold text-[#5F5C58]">오늘의 한 줄 각오 (소그룹 멤버들에게 표시)</label>
+            <label class="text-[11px] font-bold text-[#5F5C58]">오늘의 한 줄 각오 (그룹 멤버들에게 표시)</label>
             <input id="profile-bio-input" type="text" maxlength="35" placeholder="예: 꾸준함이 실력이다 🔥" class="w-full mt-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
           </div>
         </div>
@@ -922,12 +941,12 @@
     <div id="invite-join-modal" class="hidden absolute inset-0 bg-black/50 backdrop-blur-xs z-30 flex items-center justify-center p-5">
       <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4 overflow-hidden">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold bg-[#E2F4F0] text-[#0F3D38] px-2.5 py-1 rounded-full">🔗 소그룹 방 입장 & 초대</span>
+          <span class="text-xs font-extrabold bg-[#E2F4F0] text-[#0F3D38] px-2.5 py-1 rounded-full">🔗 그룹 방 입장 & 초대</span>
           <button onclick="closeInviteJoinModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <div id="invite-modal-active-room-box" class="bg-[#F2FBF9] border border-black/[0.06] rounded-2xl p-3.5 space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold text-[#5F5C58]">현재 소그룹 초대코드 (숫자 6자리)</span>
+            <span class="text-[11px] font-bold text-[#5F5C58]">현재 그룹 초대코드 (숫자 6자리)</span>
             <button onclick="closeInviteJoinModal(); openCreateRoomModeModal();" class="text-[10px] font-extrabold text-[#10B981] underline">+ 새 방 만들기</button>
           </div>
           <div class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-black/[0.08]">
@@ -1022,19 +1041,19 @@
     <div id="plus-upsell-modal" class="hidden absolute inset-0 bg-black/55 backdrop-blur-xs z-40 flex items-center justify-center p-5">
       <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold bg-[#10B981] text-white px-2.5 py-1 rounded-full">👑 영포티루틴 PLUS 전용</span>
+          <span class="text-xs font-extrabold bg-[#10B981] text-white px-2.5 py-1 rounded-full">👑 타겟루틴 PLUS 전용</span>
           <button onclick="closePlusUpsellModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <div class="space-y-1.5">
           <h3 id="upsell-modal-title" class="text-base font-extrabold text-[#0F3D38]">PLUS 멤버십으로 제한 해제하기</h3>
           <p id="upsell-modal-desc" class="text-xs text-[#5F5C58] leading-relaxed">
-            월 1,900원 PLUS 구독 시 하루 계획 무제한 등록, 모든 유료 프리미엄 루틴 가져오기, 소그룹 방 최대 6명 확장이 즉시 적용됩니다.
+            월 1,900원 PLUS 구독 시 하루 계획 무제한 등록, 모든 유료 프리미엄 루틴 가져오기, 그룹 방 최대 6명 확장이 즉시 적용됩니다.
           </p>
         </div>
         <div class="bg-[#F2FBF9] border border-black/[0.06] rounded-2xl p-3 space-y-1.5 text-[11px] text-[#0F3D38] font-bold">
           <p>✅ 루틴 계획 구성: 최대 5개 → <span class="text-[#10B981]">무제한</span></p>
           <p>✅ 마켓 유료 루틴: <span class="text-[#10B981]">전부 무제한 가져오기</span></p>
-          <p>✅ 소그룹 방 정원: 최대 3명 → <span class="text-[#10B981]">최대 6명 확장</span></p>
+          <p>✅ 그룹 방 정원: 최대 3명 → <span class="text-[#10B981]">최대 6명 확장</span></p>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <button onclick="closePlusUpsellModal()" class="py-2.5 bg-[#E2F4F0] text-[#5F5C58] font-bold text-xs rounded-xl">
@@ -1049,7 +1068,7 @@
     <div id="create-room-mode-modal" class="hidden absolute inset-0 bg-black/55 backdrop-blur-xs z-40 flex items-center justify-center p-5">
       <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">✨ 새 소그룹 방 만들기</span>
+          <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">✨ 새 그룹 방 만들기</span>
           <button onclick="closeCreateRoomModeModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <div class="flex items-center gap-3">
@@ -1060,7 +1079,7 @@
           </div>
           <div class="flex-1 min-w-0 space-y-1">
             <label class="text-[11px] font-bold text-[#5F5C58]">방 이름 & 대표 이미지</label>
-            <input id="new-room-title-input" type="text" maxlength="24" placeholder="예: 영포티 새벽 기상 & 독서방" class="w-full bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+            <input id="new-room-title-input" type="text" maxlength="24" placeholder="예: 타겟 새벽 기상 & 독서방" class="w-full bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
             <div class="flex items-center gap-1 pt-0.5">
               <button type="button" onclick="selectNewRoomEmoji('🎯')" class="w-6 h-6 rounded-md bg-[#E2F4F0] text-xs">🎯</button>
               <button type="button" onclick="selectNewRoomEmoji('🔥')" class="w-6 h-6 rounded-md bg-[#E2F4F0] text-xs">🔥</button>
@@ -1097,7 +1116,7 @@
       <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] max-h-[82vh] flex flex-col overflow-hidden">
         <div class="flex items-center justify-between shrink-0">
           <div class="flex items-center gap-1.5">
-            <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">⚙️ 소그룹 방 관리</span>
+            <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">⚙️ 그룹 방 관리</span>
             <span id="room-manage-role-badge" class="text-[10px] font-extrabold accent-soft-bg px-2 py-0.5 rounded-full">방장 권한</span>
           </div>
           <button onclick="closeRoomManageModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -1127,7 +1146,7 @@
             </div>
           </div>
           <div id="manage-room-name-edit-row" class="flex gap-1.5">
-            <input id="manage-room-name-input" type="text" maxlength="24" placeholder="소그룹 방 이름" class="flex-1 min-w-0 bg-white border border-black/[0.08] rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+            <input id="manage-room-name-input" type="text" maxlength="24" placeholder="그룹 방 이름" class="flex-1 min-w-0 bg-white border border-black/[0.08] rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
             <button id="save-room-profile-btn" type="button" onclick="saveRoomProfileChanges()" class="primary-dark-btn px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0">저장</button>
           </div>
           <p id="room-manage-desc" class="text-[11px] text-[#5F5C58] leading-snug">
@@ -1171,11 +1190,11 @@
     </div>
     <div id="toast-container" class="pointer-events-none absolute top-16 inset-x-4 z-40 flex flex-col items-center gap-2"></div>
   </div>
-  <script src="js/config.js?v=7"></script>
-  <script src="js/auth.js?v=7"></script>
-  <script src="js/room.js?v=7"></script>
-  <script src="js/routine.js?v=8"></script>
-  <script src="js/social.js?v=7"></script>
-  <script src="js/report.js?v=7"></script>
+  <script src="js/config.js?v=10"></script>
+  <script src="js/auth.js?v=10"></script>
+  <script src="js/room.js?v=10"></script>
+  <script src="js/routine.js?v=10"></script>
+  <script src="js/social.js?v=10"></script>
+  <script src="js/report.js?v=10"></script>
 </body>
 </html>
