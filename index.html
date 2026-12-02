@@ -24,7 +24,7 @@
     <div class="grain-overlay pointer-events-none absolute inset-0 z-50"></div>
     <div id="app-splash-screen" class="safe-top-splash absolute inset-0 z-50 bg-[#0F3D38] text-white flex flex-col items-center justify-between px-7 pb-14 transition-opacity duration-500">
       <div class="w-full flex items-center justify-between text-[11px] font-bold text-neutral-400">
-        <span>TARGET ROUTINE</span>
+        <span>YOUNG40 ROUTINE</span>
         <span class="text-[#10B981] font-extrabold">● LIVE SYNC</span>
       </div>
       <div class="flex flex-col items-center text-center space-y-5">
@@ -762,7 +762,7 @@
       <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-3.5 max-h-[88vh] overflow-y-auto no-scrollbar">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-xl bg-[#0F3D38] text-white font-extrabold text-[11px] flex items-center justify-center">TR</div>
+            <div class="w-8 h-8 rounded-xl bg-[#0F3D38] text-white font-extrabold text-[11px] flex items-center justify-center">Y40</div>
             <div>
               <h3 class="text-sm font-extrabold text-[#0F3D38]">간편 닉네임 입장 · 로그인</h3>
               <p class="text-[10px] text-[#94908A]">로그인 상태 유지 및 기기 내 계정 저장/전환</p>
@@ -780,7 +780,7 @@
         <div class="space-y-2.5">
           <div>
             <label class="text-[11px] font-bold text-[#5F5C58]">닉네임</label>
-            <input id="login-nick-input" type="text" maxlength="16" placeholder="예: 타겟갓생러" class="w-full mt-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2.5 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+            <input id="login-nick-input" type="text" maxlength="16" placeholder="예: 영포티갓생러" class="w-full mt-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2.5 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
           </div>
           <div>
             <label class="text-[11px] font-bold text-[#5F5C58]">비밀번호 (숫자/문자 4자리 이상)</label>
@@ -882,8 +882,23 @@
             </div>
           </div>
           <div class="min-w-0">
-            <label class="text-[11px] font-bold text-[#5F5C58]">목표 시간</label>
-            <input id="routine-time-input" type="time" value="09:00" class="block w-full min-w-0 max-w-full box-border appearance-none mt-1 bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-bold text-[#5F5C58]">목표 시간 (24시간제 · 시작 ~ 종료)</label>
+              <span class="text-[10px] font-bold text-[#10B981]">시간순 자동 정렬</span>
+            </div>
+            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 mt-1">
+              <div class="flex items-center bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-2 py-2">
+                <select id="routine-start-hour" aria-label="시작 시" class="flex-1 bg-transparent text-xs font-mono font-extrabold text-[#0F3D38] text-center focus:outline-none"></select>
+                <span class="text-xs font-extrabold text-[#5F5C58] px-0.5">:</span>
+                <select id="routine-start-min" aria-label="시작 분" class="flex-1 bg-transparent text-xs font-mono font-extrabold text-[#0F3D38] text-center focus:outline-none"></select>
+              </div>
+              <span class="text-xs font-extrabold text-[#5F5C58] px-0.5">~</span>
+              <div class="flex items-center bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-2 py-2">
+                <select id="routine-end-hour" aria-label="종료 시" class="flex-1 bg-transparent text-xs font-mono font-extrabold text-[#0F3D38] text-center focus:outline-none"></select>
+                <span class="text-xs font-extrabold text-[#5F5C58] px-0.5">:</span>
+                <select id="routine-end-min" aria-label="종료 분" class="flex-1 bg-transparent text-xs font-mono font-extrabold text-[#0F3D38] text-center focus:outline-none"></select>
+              </div>
+            </div>
           </div>
           <div class="min-w-0">
             <div class="flex items-center justify-between gap-1">
@@ -976,13 +991,13 @@
         </div>
         <div class="space-y-1">
           <h3 id="import-modal-title" class="text-base font-extrabold text-[#0F3D38]">선택한 루틴 적용하기</h3>
-          <p id="import-modal-desc" class="text-xs text-[#5F5C58] leading-relaxed">현재 보유 중인 루틴을 유지하면서 뒤에 추가할까요, 아니면 기존 목록을 비우고 새로 교체할까요?</p>
+          <p id="import-modal-desc" class="text-xs text-[#5F5C58] leading-relaxed">현재 보유 중인 루틴을 유지하면서 시간순으로 추가할까요, 아니면 기존 목록을 비우고 새로 교체할까요?</p>
         </div>
         <div class="space-y-2 pt-1">
           <button onclick="executePendingImport('append')" class="primary-dark-btn w-full p-3.5 rounded-2xl text-left flex items-center justify-between">
             <div>
-              <p class="text-xs font-extrabold text-white">➕ 기존 루틴 뒤에 추가하기</p>
-              <p id="import-append-subdesc" class="text-[11px] text-neutral-300 mt-0.5">기존 루틴과 연속 기록을 유지한 채 추가</p>
+              <p class="text-xs font-extrabold text-white">➕ 기존 루틴에 시간순으로 추가하기</p>
+              <p id="import-append-subdesc" class="text-[11px] text-neutral-300 mt-0.5">기존 루틴과 연속 기록을 유지한 채 시간순 자동 배치</p>
             </div>
             <i data-lucide="chevron-right" class="w-4 h-4 text-white/70 shrink-0"></i>
           </button>
@@ -1079,7 +1094,7 @@
           </div>
           <div class="flex-1 min-w-0 space-y-1">
             <label class="text-[11px] font-bold text-[#5F5C58]">방 이름 & 대표 이미지</label>
-            <input id="new-room-title-input" type="text" maxlength="24" placeholder="예: 타겟 새벽 기상 & 독서방" class="w-full bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
+            <input id="new-room-title-input" type="text" maxlength="24" placeholder="예: 영포티 새벽 기상 & 독서방" class="w-full bg-[#F2FBF9] border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
             <div class="flex items-center gap-1 pt-0.5">
               <button type="button" onclick="selectNewRoomEmoji('🎯')" class="w-6 h-6 rounded-md bg-[#E2F4F0] text-xs">🎯</button>
               <button type="button" onclick="selectNewRoomEmoji('🔥')" class="w-6 h-6 rounded-md bg-[#E2F4F0] text-xs">🔥</button>
@@ -1190,11 +1205,11 @@
     </div>
     <div id="toast-container" class="pointer-events-none absolute top-16 inset-x-4 z-40 flex flex-col items-center gap-2"></div>
   </div>
-  <script src="js/config.js?v=10"></script>
-  <script src="js/auth.js?v=10"></script>
-  <script src="js/room.js?v=10"></script>
-  <script src="js/routine.js?v=10"></script>
-  <script src="js/social.js?v=10"></script>
-  <script src="js/report.js?v=10"></script>
+  <script src="js/config.js?v=11"></script>
+  <script src="js/auth.js?v=11"></script>
+  <script src="js/room.js?v=11"></script>
+  <script src="js/routine.js?v=11"></script>
+  <script src="js/social.js?v=11"></script>
+  <script src="js/report.js?v=11"></script>
 </body>
 </html>
