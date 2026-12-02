@@ -566,7 +566,7 @@
         return;
       }
       const inviteUrl = `${baseUrl}?code=${targetCode}`;
-      const shareText = `[타겟루틴 초대]
+      const shareText = `[영포티루틴 초대]
 우리 그룹 루틴방에 함께해요!
 링크: ${inviteUrl}
 초대코드: ${targetCode}`;
