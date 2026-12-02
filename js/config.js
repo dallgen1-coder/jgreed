@@ -7,8 +7,8 @@
       const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
       document.getElementById('apple-touch-icon').href = iconUrl;
       const manifest = {
-        name: '영포티루틴 - 실시간 소그룹 루틴',
-        short_name: '영포티루틴',
+        name: '타겟루틴 - 실시간 그룹 루틴',
+        short_name: '타겟루틴',
         start_url: window.location.pathname,
         display: 'standalone',
         background_color: '#F2FBF9',
@@ -76,7 +76,7 @@
           statusPill.className = 'text-[11px] font-extrabold text-[#10B981] bg-[#10B981]/15 px-2.5 py-1 rounded-full';
         }
         if (mainBtn) {
-          mainBtn.textContent = '✅ 영포티루틴 PLUS 이용중 (해지하기)';
+          mainBtn.textContent = '✅ 타겟루틴 PLUS 이용중 (해지하기)';
           mainBtn.className = 'w-full py-3 bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs rounded-2xl transition';
           mainBtn.onclick = cancelPlusMembership;
         }
@@ -89,7 +89,7 @@
           statusPill.className = 'text-[11px] font-bold text-neutral-300 bg-white/10 px-2.5 py-1 rounded-full';
         }
         if (mainBtn) {
-          mainBtn.textContent = '월 1,900원으로 영포티루틴 PLUS 시작하기 🚀';
+          mainBtn.textContent = '월 1,900원으로 타겟루틴 PLUS 시작하기 🚀';
           mainBtn.className = 'accent-btn w-full py-3.5 font-extrabold text-xs rounded-2xl shadow-lg';
           mainBtn.onclick = activatePlusMembership;
         }
@@ -107,7 +107,7 @@
       localStorage.setItem('y40_coupons', String(restCoupons));
       saveAccountToLocalRegistry();
       updatePlusUI();
-      showToast('🎉 영포티루틴 PLUS(월 1,900원)가 활성화되었습니다! 계획 무제한 · 유료 루틴 · 방 정원 6명 확장!');
+      showToast('🎉 타겟루틴 PLUS(월 1,900원)가 활성화되었습니다! 계획 무제한 · 유료 루틴 · 방 정원 6명 확장!');
     }
     function cancelPlusMembership() {
       isPlusMember = false;
@@ -239,7 +239,7 @@
       saveRoomAvatarToMap(roomObj.code, resolvedAvatar);
       const entry = {
         code: roomObj.code,
-        name: roomObj.name || prev.name || `소그룹 (${roomObj.code})`,
+        name: roomObj.name || prev.name || `그룹 (${roomObj.code})`,
         avatar: resolvedAvatar,
         id: roomObj.id || prev.id || null,
         memberId: roomObj.memberId !== undefined ? roomObj.memberId : (prev.memberId || null),
@@ -283,7 +283,7 @@
       isInLobbyHome = false;
       localStorage.setItem('y40_in_lobby', 'false');
       currentGroup.code = code;
-      currentGroup.name = target?.name || `소그룹 (${code})`;
+      currentGroup.name = target?.name || `그룹 (${code})`;
       currentGroup.avatar = target?.avatar || getRoomAvatar(code, '🎯');
       currentGroup.id = target?.id || null;
       currentGroup.routineMode = target?.routineMode || 'PERSONAL_SHARE';
@@ -329,7 +329,7 @@
         if (secHeading) secHeading.textContent = '나의 오늘 루틴';
         if (addRoutineBtn) addRoutineBtn.classList.remove('hidden');
         dashSub.classList.remove('hidden');
-        dashSub.textContent = '나만의 핵심 루틴을 관리하고, 아래 참여 중인 소그룹 방을 선택해 입장하세요.';
+        dashSub.textContent = '나만의 핵심 루틴을 관리하고, 아래 참여 중인 그룹 방을 선택해 입장하세요.';
       } else {
         if (soloBox) soloBox.classList.add('hidden');
         if (splitBox) splitBox.classList.remove('hidden');
@@ -371,7 +371,7 @@
       if (savedRooms.length === 0) {
         container.innerHTML = `
           <div class="text-center py-7 bg-[#F2FBF9] rounded-2xl border border-dashed border-black/15 space-y-1">
-            <p class="text-xs font-extrabold text-[#5F5C58]">아직 참여 중인 소그룹 방이 없습니다</p>
+            <p class="text-xs font-extrabold text-[#5F5C58]">아직 참여 중인 그룹 방이 없습니다</p>
             <p class="text-[11px] text-[#94908A]">아래 버튼으로 새 방을 만들거나 친구의 초대코드로 입장해 보세요!</p>
           </div>
         `;
@@ -458,6 +458,9 @@
     let weeklyDiaries = JSON.parse(localStorage.getItem('y40_weekly_diaries') || '[]');
     let restCoupons = Number(localStorage.getItem('y40_coupons') ?? 2);
     let friendsList = JSON.parse(localStorage.getItem('y40_friends') || '[]');
+    let receivedFriendRequests = JSON.parse(localStorage.getItem('y40_friend_req_in') || '[]');
+    let sentFriendRequests = JSON.parse(localStorage.getItem('y40_friend_req_out') || '[]');
+    let hasUnreadDm = false;
     let dmMessages = JSON.parse(localStorage.getItem('y40_dm_messages') || '{}');
     let activeDmPartner = null;
     let dmChannel = null;
