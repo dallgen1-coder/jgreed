@@ -1,4 +1,4 @@
-    // ================= Safari 초대 링크 접속 & PWA 원클릭 입장 감지 =================
+// ================= Safari 초대 링크 접속 & PWA 원클릭 입장 감지 =================
     async function handleInviteUrlAndClipboard() {
       const urlParams = new URLSearchParams(window.location.search);
       const rawUrlCode = urlParams.get('code');
@@ -27,16 +27,19 @@
         } catch (e) {}
       }
     }
+
     function openClipboardInviteModal(code) {
       pendingClipboardCode = code;
       document.getElementById('detected-invite-code').textContent = code;
       document.getElementById('clipboard-invite-modal').classList.remove('hidden');
       lucide.createIcons();
     }
+
     function dismissClipboardInvite() {
       pendingClipboardCode = null;
       document.getElementById('clipboard-invite-modal').classList.add('hidden');
     }
+
     async function acceptClipboardInvite() {
       if (!pendingClipboardCode) return;
       const code = pendingClipboardCode;
@@ -71,6 +74,7 @@
         `;
       }).join('');
     }
+
     async function quickSwitchSavedAccount(nick) {
       const savedAccounts = JSON.parse(localStorage.getItem('y40_accounts') || '{}');
       const acc = savedAccounts[nick];
@@ -79,12 +83,18 @@
       document.getElementById('login-pw-input').value = acc.password || '';
       await submitDcLogin();
     }
+
     function deleteSavedAccount(nick) {
       const savedAccounts = JSON.parse(localStorage.getItem('y40_accounts') || '{}');
       delete savedAccounts[nick];
-      localStorage.setItem('y40_accounts', JSON.stringify(savedAccounts));
+      if (typeof safeSetLocalStorage === 'function') {
+        safeSetLocalStorage('y40_accounts', JSON.stringify(savedAccounts));
+      } else {
+        localStorage.setItem('y40_accounts', JSON.stringify(savedAccounts));
+      }
       renderSavedAccountsBox();
     }
+
     function openDcLoginModal(allowClose = true) {
       renderSavedAccountsBox();
       document.getElementById('login-nick-input').value = (currentMember.nickname === '게스트' || currentMember.nickname.startsWith('유동_')) ? '' : (currentMember.nickname || '');
@@ -93,9 +103,11 @@
       document.getElementById('dc-login-modal').classList.remove('hidden');
       lucide.createIcons();
     }
+
     function closeDcLoginModal() {
       document.getElementById('dc-login-modal').classList.add('hidden');
     }
+
     async function syncDcUserToSupabase(nick, pw, profileOverrides = {}) {
       if (!sb) return null;
       try {
@@ -145,6 +157,7 @@
         return null;
       }
     }
+
     async function submitDcLogin() {
       const nick = document.getElementById('login-nick-input').value.trim();
       const pw = document.getElementById('login-pw-input').value.trim();
@@ -184,27 +197,43 @@
           friendsList = u.friends;
           localStorage.setItem('y40_friends', JSON.stringify(friendsList));
         }
+        if (Array.isArray(localExisting?.receivedFriendRequests)) {
+          receivedFriendRequests = localExisting.receivedFriendRequests;
+          localStorage.setItem('y40_friend_req_in', JSON.stringify(receivedFriendRequests));
+        }
+        if (Array.isArray(localExisting?.sentFriendRequests)) {
+          sentFriendRequests = localExisting.sentFriendRequests;
+          localStorage.setItem('y40_friend_req_out', JSON.stringify(sentFriendRequests));
+        }
         if (Array.isArray(u.routines) && u.routines.length > 0) {
-          routines = normalizeRoutinesForToday(u.routines);
+          routines = sortRoutinesByTime(normalizeRoutinesForToday(u.routines));
           localStorage.setItem('y40_routines', JSON.stringify(routines));
         }
         if (Array.isArray(localExisting?.savedRooms) && localExisting.savedRooms.length > 0) {
           savedRooms = localExisting.savedRooms;
           localStorage.setItem('y40_saved_rooms', JSON.stringify(savedRooms));
         }
-        if (typeof localExisting?.isPlusMember === 'boolean') {
+        // ★ 서버(dc_users.is_plus) 권한 우선 동기화 (운영자 베타 PLUS 부여 반영)
+        if (typeof u.is_plus === 'boolean') {
+          isPlusMember = u.is_plus;
+          localStorage.setItem('y40_is_plus', String(isPlusMember));
+        } else if (typeof localExisting?.isPlusMember === 'boolean') {
           isPlusMember = localExisting.isPlusMember;
           localStorage.setItem('y40_is_plus', String(isPlusMember));
         }
         if (localExisting?.dailyHistory) {
           dailyHistory = { ...localExisting.dailyHistory, ...dailyHistory };
-          localStorage.setItem('y40_daily_history', JSON.stringify(dailyHistory));
+          if (typeof safeSetLocalStorage === 'function') {
+            safeSetLocalStorage('y40_daily_history', JSON.stringify(dailyHistory));
+          } else {
+            localStorage.setItem('y40_daily_history', JSON.stringify(dailyHistory));
+          }
         }
         if (Array.isArray(localExisting?.weeklyDiaries)) {
           weeklyDiaries = localExisting.weeklyDiaries;
           localStorage.setItem('y40_weekly_diaries', JSON.stringify(weeklyDiaries));
         }
-        showToast(`🔓 '${nick}'님으로 로그인되었습니다!`);
+        showToast(isPlusMember ? `👑 '${nick}'님 (PLUS 멤버)으로 로그인되었습니다!` : `🔓 '${nick}'님으로 로그인되었습니다!`);
       } else if (localExisting) {
         currentMember = {
           id: localExisting.id || null,
@@ -219,28 +248,45 @@
           friendsList = localExisting.friends;
           localStorage.setItem('y40_friends', JSON.stringify(friendsList));
         }
+        if (Array.isArray(localExisting.receivedFriendRequests)) {
+          receivedFriendRequests = localExisting.receivedFriendRequests;
+          localStorage.setItem('y40_friend_req_in', JSON.stringify(receivedFriendRequests));
+        }
+        if (Array.isArray(localExisting.sentFriendRequests)) {
+          sentFriendRequests = localExisting.sentFriendRequests;
+          localStorage.setItem('y40_friend_req_out', JSON.stringify(sentFriendRequests));
+        }
         if (Array.isArray(localExisting.savedRooms) && localExisting.savedRooms.length > 0) {
           savedRooms = localExisting.savedRooms;
           localStorage.setItem('y40_saved_rooms', JSON.stringify(savedRooms));
         }
-        if (typeof localExisting.isPlusMember === 'boolean') {
+        if (typeof remoteRes?.user?.is_plus === 'boolean') {
+          isPlusMember = remoteRes.user.is_plus;
+          localStorage.setItem('y40_is_plus', String(isPlusMember));
+        } else if (typeof localExisting.isPlusMember === 'boolean') {
           isPlusMember = localExisting.isPlusMember;
           localStorage.setItem('y40_is_plus', String(isPlusMember));
         }
         if (localExisting.routines) {
-          routines = normalizeRoutinesForToday(localExisting.routines);
+          routines = sortRoutinesByTime(normalizeRoutinesForToday(localExisting.routines));
           localStorage.setItem('y40_routines', JSON.stringify(routines));
         }
         if (localExisting.dailyHistory) {
           dailyHistory = localExisting.dailyHistory;
-          localStorage.setItem('y40_daily_history', JSON.stringify(dailyHistory));
+          if (typeof safeSetLocalStorage === 'function') {
+            safeSetLocalStorage('y40_daily_history', JSON.stringify(dailyHistory));
+          } else {
+            localStorage.setItem('y40_daily_history', JSON.stringify(dailyHistory));
+          }
         }
         if (Array.isArray(localExisting.weeklyDiaries)) {
           weeklyDiaries = localExisting.weeklyDiaries;
           localStorage.setItem('y40_weekly_diaries', JSON.stringify(weeklyDiaries));
         }
-        showToast(`🔓 '${nick}'님으로 로그인되었습니다!`);
+        showToast(isPlusMember ? `👑 '${nick}'님 (PLUS 멤버)으로 로그인되었습니다!` : `🔓 '${nick}'님으로 로그인되었습니다!`);
       } else {
+        isPlusMember = Boolean(remoteRes?.user?.is_plus);
+        localStorage.setItem('y40_is_plus', String(isPlusMember));
         currentMember = {
           id: null,
           dcUserId: remoteRes?.user?.id || null,
@@ -268,8 +314,11 @@
         await initRealtimeGroup();
       }
     }
+
     async function enterAsGuest() {
       const randomNum = Math.floor(100 + Math.random() * 900);
+      isPlusMember = false;
+      localStorage.setItem('y40_is_plus', 'false');
       currentMember = {
         id: null,
         dcUserId: null,
@@ -281,6 +330,7 @@
       };
       persistCurrentMember();
       closeDcLoginModal();
+      updatePlusUI();
       applyLobbyOrRoomView();
       renderSavedRoomsLobby();
       renderTodayRoutines();
@@ -290,6 +340,7 @@
       }
       showToast(`👋 '${currentMember.nickname}'(유동)으로 입장했습니다.`);
     }
+
     function persistCurrentMember() {
       if (currentMember.id) localStorage.setItem('y40_member_id', currentMember.id);
       else localStorage.removeItem('y40_member_id');
@@ -298,9 +349,14 @@
       localStorage.setItem('y40_nickname', currentMember.nickname);
       localStorage.setItem('y40_password', currentMember.password || '');
       localStorage.setItem('y40_avatar', currentMember.avatar || '🙋🏻‍♂️');
-      localStorage.setItem('y40_photo_url', currentMember.photoUrl || '');
+      if (typeof safeSetLocalStorage === 'function') {
+        safeSetLocalStorage('y40_photo_url', currentMember.photoUrl || '');
+      } else {
+        localStorage.setItem('y40_photo_url', currentMember.photoUrl || '');
+      }
       localStorage.setItem('y40_bio', currentMember.bio || '');
     }
+
     function saveAccountToLocalRegistry() {
       if (!currentMember.nickname || !currentMember.password) return;
       const savedAccounts = JSON.parse(localStorage.getItem('y40_accounts') || '{}');
@@ -314,11 +370,17 @@
         isPlusMember,
         savedRooms,
         friends: friendsList,
+        receivedFriendRequests,
+        sentFriendRequests,
         routines,
         dailyHistory,
         weeklyDiaries
       };
-      localStorage.setItem('y40_accounts', JSON.stringify(savedAccounts));
+      if (typeof safeSetLocalStorage === 'function') {
+        safeSetLocalStorage('y40_accounts', JSON.stringify(savedAccounts));
+      } else {
+        localStorage.setItem('y40_accounts', JSON.stringify(savedAccounts));
+      }
       if (sb && currentMember.password) {
         syncDcUserToSupabase(currentMember.nickname, currentMember.password, {
           avatar: currentMember.avatar,
@@ -342,9 +404,11 @@
       document.getElementById('profile-edit-modal').classList.remove('hidden');
       lucide.createIcons();
     }
+
     function closeProfileModal() {
       document.getElementById('profile-edit-modal').classList.add('hidden');
     }
+
     function refreshProfilePreviewCircle() {
       const circle = document.getElementById('profile-preview-circle');
       const resetBtn = document.getElementById('reset-profile-photo-btn');
@@ -356,6 +420,7 @@
         resetBtn.classList.add('hidden');
       }
     }
+
     function handleProfilePhotoSelect(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -363,17 +428,20 @@
       tempProfilePhotoUrl = URL.createObjectURL(file);
       refreshProfilePreviewCircle();
     }
+
     function resetProfileToEmoji() {
       tempProfilePhotoFile = null;
       tempProfilePhotoUrl = '';
       refreshProfilePreviewCircle();
     }
+
     function selectProfileEmoji(emoji) {
       tempProfilePhotoFile = null;
       tempProfilePhotoUrl = '';
       tempProfileAvatar = emoji;
       refreshProfilePreviewCircle();
     }
+
     function fileToCompressedDataUrl(file, maxSize = 240) {
       return new Promise((resolve) => {
         const reader = new FileReader();
@@ -396,6 +464,7 @@
         reader.readAsDataURL(file);
       });
     }
+
     async function saveProfileChanges() {
       const newNick = document.getElementById('profile-nick-input').value.trim();
       const newPw = document.getElementById('profile-pw-input').value.trim();
@@ -407,7 +476,21 @@
       let finalPhotoUrl = tempProfilePhotoUrl;
       if (tempProfilePhotoFile) {
         let uploaded = null;
-        if (sb) {
+        if (typeof compressImageFile === 'function') {
+          try {
+            const { blob, dataUrl } = await compressImageFile(tempProfilePhotoFile, 400, 0.72);
+            if (sb) {
+              const fileName = `avatar_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+              const { error } = await sb.storage.from('routine-photos').upload(fileName, blob, { contentType: 'image/jpeg' });
+              if (!error) {
+                const { data } = sb.storage.from('routine-photos').getPublicUrl(fileName);
+                uploaded = data?.publicUrl || null;
+              }
+            }
+            if (!uploaded) uploaded = dataUrl;
+          } catch (e) {}
+        }
+        if (!uploaded && sb) {
           const fileExt = tempProfilePhotoFile.name.split('.').pop();
           const fileName = `avatar_${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
           const { error } = await sb.storage.from('routine-photos').upload(fileName, tempProfilePhotoFile);
@@ -436,6 +519,7 @@
       }
       showToast('✅ 프로필이 저장되었습니다!');
     }
+
     function switchAccountFromProfile() {
       closeProfileModal();
       openDcLoginModal(true);

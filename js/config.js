@@ -192,13 +192,47 @@
       if (sorted.join(',') === '6,0') return '주말';
       return sorted.map(d => DAY_LABELS_KO[d]).join('·');
     }
+
+    // ================= 24시간제 시간 파싱 및 자동 정렬 유틸리티 =================
+    function parseRoutineStartMinutes(timeStr) {
+      const str = String(timeStr || '09:00').trim();
+      const match = str.match(/(\d{1,2}):(\d{2})/);
+      if (!match) return 9 * 60;
+      const h = Math.min(23, Math.max(0, parseInt(match[1], 10)));
+      const m = Math.min(59, Math.max(0, parseInt(match[2], 10)));
+      return h * 60 + m;
+    }
+    function parseRoutineTimeRange(timeStr) {
+      const str = String(timeStr || '09:00').trim();
+      const matches = [...str.matchAll(/(\d{1,2}):(\d{2})/g)];
+      if (matches.length === 0) {
+        return { startHour: '09', startMin: '00', endHour: '', endMin: '' };
+      }
+      const startHour = String(Math.min(23, Math.max(0, parseInt(matches[0][1], 10)))).padStart(2, '0');
+      const startMin = String(Math.min(59, Math.max(0, parseInt(matches[0][2], 10)))).padStart(2, '0');
+      if (matches.length >= 2) {
+        const endHour = String(Math.min(23, Math.max(0, parseInt(matches[1][1], 10)))).padStart(2, '0');
+        const endMin = String(Math.min(59, Math.max(0, parseInt(matches[1][2], 10)))).padStart(2, '0');
+        return { startHour, startMin, endHour, endMin };
+      }
+      return { startHour, startMin, endHour: '', endMin: '' };
+    }
+    function sortRoutinesByTime(list) {
+      if (!Array.isArray(list)) return [];
+      return [...list].sort((a, b) => {
+        const diff = parseRoutineStartMinutes(a.time) - parseRoutineStartMinutes(b.time);
+        if (diff !== 0) return diff;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      });
+    }
+
     function getActiveRoutinesList() {
       if (!isViewingFixedGroupRoom()) {
-        return routines.filter(isRoutineActiveToday);
+        return sortRoutinesByTime(routines.filter(isRoutineActiveToday));
       }
       const today = getTodayStr();
       const roomChecks = (groupMemberChecks[currentGroup.code] && groupMemberChecks[currentGroup.code][today]) || {};
-      return (currentGroup.fixedRoutines || []).filter(isRoutineActiveToday).map(fr => {
+      return sortRoutinesByTime((currentGroup.fixedRoutines || []).filter(isRoutineActiveToday)).map(fr => {
         const chk = roomChecks[String(fr.id)] || {};
         return {
           ...fr,
@@ -426,12 +460,12 @@
       });
     }
     const defaultRoutinesSeed = [
-      { id: 1, title: '💧 아침 기상 후 물 한 잔 & 스트레칭', time: '07:30', type: 'check', completed: false, restProtected: false, completedDate: null, streak: 1 },
-      { id: 2, title: '📚 오늘의 핵심 집중 학습 50분', time: '14:00', type: 'check', completed: false, restProtected: false, completedDate: null, streak: 1 },
-      { id: 3, title: '🏃🏻‍♂️ 가벼운 산책 또는 운동 30분', time: '20:00', type: 'check', completed: false, restProtected: false, completedDate: null, streak: 1 }
+      { id: 1, title: '💧 아침 기상 후 물 한 잔 & 스트레칭', time: '07:30 ~ 08:00', type: 'check', completed: false, restProtected: false, completedDate: null, streak: 1 },
+      { id: 2, title: '📚 오늘의 핵심 집중 학습 50분', time: '13:00 ~ 15:00', type: 'check', completed: false, restProtected: false, completedDate: null, streak: 1 },
+      { id: 3, title: '🏃🏻‍♂️ 가벼운 산책 또는 운동 30분', time: '20:00 ~ 20:30', type: 'check', completed: false, restProtected: false, completedDate: null, streak: 1 }
     ];
     const storedRoutinesRaw = JSON.parse(localStorage.getItem('y40_routines') || 'null');
-    let routines = storedRoutinesRaw ? normalizeRoutinesForToday(storedRoutinesRaw) : defaultRoutinesSeed;
+    let routines = sortRoutinesByTime(storedRoutinesRaw ? normalizeRoutinesForToday(storedRoutinesRaw) : defaultRoutinesSeed);
     localStorage.setItem('y40_routines', JSON.stringify(routines));
     localStorage.setItem('y40_routine_active_date', activeRoutineDateKey);
     function checkAndResetDailyRoutines(notify = false) {
@@ -485,10 +519,10 @@
         badge: '🆓 무료 · 전문가 추천',
         title: '현직 교수 김민형 아침 연구 루틴',
         rate: '94%',
-        preview: ['07:30 아침 논문 1편 정독', '12:30 캠퍼스 산책 20분'],
+        preview: ['07:30 ~ 08:10 아침 논문 1편 정독', '12:30 ~ 12:50 캠퍼스 산책 20분'],
         importTasks: [
-          { title: '📚 아침 논문 1편 정독', time: '07:30', type: 'check' },
-          { title: '🚶🏻‍♂️ 점심 후 캠퍼스 산책 20분', time: '12:30', type: 'check' }
+          { title: '📚 아침 논문 1편 정독', time: '07:30 ~ 08:10', type: 'check' },
+          { title: '🚶🏻‍♂️ 점심 후 캠퍼스 산책 20분', time: '12:30 ~ 12:50', type: 'check' }
         ]
       },
       {
@@ -499,10 +533,10 @@
         badge: '🆓 무료 · 직장인 기본',
         title: '직장인 퇴근 후 1시간 자기계발 루틴',
         rate: '86%',
-        preview: ['19:30 퇴근 직후 15분 스트레칭', '20:00 직무 독서 30분'],
+        preview: ['19:30 ~ 19:45 퇴근 직후 15분 스트레칭', '20:00 ~ 20:30 직무 독서 30분'],
         importTasks: [
-          { title: '🧘🏻‍♂️ 퇴근 직후 15분 스트레칭', time: '19:30', type: 'check' },
-          { title: '📚 퇴근 후 직무 아티클·독서 30분', time: '20:00', type: 'check' }
+          { title: '🧘🏻‍♂️ 퇴근 직후 15분 스트레칭', time: '19:30 ~ 19:45', type: 'check' },
+          { title: '📚 퇴근 후 직무 아티클·독서 30분', time: '20:00 ~ 20:30', type: 'check' }
         ]
       },
       {
@@ -513,11 +547,11 @@
         badge: '👑 유료 · 수석 합격생 비법',
         title: '세무사·CPA 동차 합격생 14시간 순공 루틴',
         rate: '96%',
-        preview: ['07:00 세법 조문 백지복습 40분', '13:30 재무회계 기출 타임어택', '21:30 오답노트 3회독 마감'],
+        preview: ['07:00 ~ 07:40 세법 조문 백지복습 40분', '13:30 ~ 15:00 재무회계 기출 타임어택', '21:30 ~ 22:30 오답노트 3회독 마감'],
         importTasks: [
-          { title: '💻 세법 조문 백지복습 40분 집중', time: '07:00', type: 'check' },
-          { title: '✍️ 재무회계 기출 20문제 타임어택', time: '13:30', type: 'check' },
-          { title: '📒 당일 틀린 문제 오답노트 3회독', time: '21:30', type: 'check' }
+          { title: '💻 세법 조문 백지복습 40분 집중', time: '07:00 ~ 07:40', type: 'check' },
+          { title: '✍️ 재무회계 기출 20문제 타임어택', time: '13:30 ~ 15:00', type: 'check' },
+          { title: '📒 당일 틀린 문제 오답노트 3회독', time: '21:30 ~ 22:30', type: 'check' }
         ]
       },
       {
@@ -528,11 +562,11 @@
         badge: '👑 유료 · 상위 1% 미라클모닝',
         title: '실리콘밸리 시니어 PM의 새벽 5시 몰입 루틴',
         rate: '93%',
-        preview: ['05:15 냉수 샤워 & 10분 명상', '05:40 딥워크 핵심 기획 90분', '22:30 디지털 디톡스 취침 준비'],
+        preview: ['05:15 ~ 05:35 냉수 샤워 & 10분 명상', '05:40 ~ 07:10 딥워크 핵심 기획 90분', '22:30 ~ 23:00 디지털 디톡스 취침 준비'],
         importTasks: [
-          { title: '🧘 새벽 기상 후 10분 호흡 명상', time: '05:15', type: 'check' },
-          { title: '🚀 딥워크 핵심 과제 90분 몰입', time: '05:40', type: 'check' },
-          { title: '🌙 스마트폰 끄고 수면 루틴 준비', time: '22:30', type: 'check' }
+          { title: '🧘 새벽 기상 후 10분 호흡 명상', time: '05:15 ~ 05:35', type: 'check' },
+          { title: '🚀 딥워크 핵심 과제 90분 몰입', time: '05:40 ~ 07:10', type: 'check' },
+          { title: '🌙 스마트폰 끄고 수면 루틴 준비', time: '22:30 ~ 23:00', type: 'check' }
         ]
       },
       {
@@ -543,10 +577,10 @@
         badge: '👑 유료 · 전액장학생 풀패키지',
         title: '학점 4.5 + 영어 스피킹 동시 달성 루틴',
         rate: '92%',
-        preview: ['08:30 원어민 쉐도잉 25분', '16:00 당일 전공 필기 당일 복습'],
+        preview: ['08:30 ~ 08:55 원어민 쉐도잉 25분', '16:00 ~ 16:40 당일 전공 필기 당일 복습'],
         importTasks: [
-          { title: '🇬🇧 아침 원어민 쉐도잉 25분', time: '08:30', type: 'check' },
-          { title: '📖 당일 전공 수업 내용 40분 복습', time: '16:00', type: 'check' }
+          { title: '🇬🇧 아침 원어민 쉐도잉 25분', time: '08:30 ~ 08:55', type: 'check' },
+          { title: '📖 당일 전공 수업 내용 40분 복습', time: '16:00 ~ 16:40', type: 'check' }
         ]
       }
     ];

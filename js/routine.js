@@ -51,7 +51,59 @@ function setRoutineDaysPreset(preset) {
   renderRoutineDayButtons();
 }
 
+let isTimeSelectsInitialized = false;
+function init24HourTimeSelects() {
+  if (isTimeSelectsInitialized) return;
+  const sH = document.getElementById('routine-start-hour');
+  const sM = document.getElementById('routine-start-min');
+  const eH = document.getElementById('routine-end-hour');
+  const eM = document.getElementById('routine-end-min');
+  if (!sH || !sM || !eH || !eM) return;
+
+  const hourOpts = Array.from({ length: 24 }, (_, i) => {
+    const v = String(i).padStart(2, '0');
+    return `<option value="${v}">${v}시</option>`;
+  }).join('');
+  const minOpts = Array.from({ length: 12 }, (_, i) => {
+    const v = String(i * 5).padStart(2, '0');
+    return `<option value="${v}">${v}분</option>`;
+  }).join('');
+
+  sH.innerHTML = hourOpts;
+  sM.innerHTML = minOpts;
+  eH.innerHTML = `<option value="">--</option>` + hourOpts;
+  eM.innerHTML = `<option value="">--</option>` + minOpts;
+
+  // 시작 시 변경 시 종료 시가 설정되어 있을 때 자연스럽게 보정
+  sH.addEventListener('change', () => {
+    if (eH.value !== '' && eM.value === '') eM.value = sM.value;
+  });
+  eH.addEventListener('change', () => {
+    if (eH.value === '') eM.value = '';
+    else if (eM.value === '') eM.value = '00';
+  });
+  eM.addEventListener('change', () => {
+    if (eM.value === '') eH.value = '';
+    else if (eH.value === '') eH.value = sH.value;
+  });
+
+  isTimeSelectsInitialized = true;
+}
+
+function ensureOptionValue(selectEl, val) {
+  if (!selectEl || !val) return;
+  const exists = Array.from(selectEl.options).some(o => o.value === val);
+  if (!exists) {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = val;
+    selectEl.appendChild(opt);
+  }
+  selectEl.value = val;
+}
+
 function openRoutineFormModal(editId = null) {
+  init24HourTimeSelects();
   const isFixedMode = isViewingFixedGroupRoom();
   if (isFixedMode && !isCurrentRoomHost()) {
     showToast('🔒 그룹 고정 방에서는 방장만 루틴을 추가·수정할 수 있습니다.');
@@ -69,8 +121,12 @@ function openRoutineFormModal(editId = null) {
   editingRoutineId = editId;
   const badge = document.getElementById('routine-form-badge');
   const titleInput = document.getElementById('routine-title-input');
-  const timeInput = document.getElementById('routine-time-input');
   const emojiInput = document.getElementById('routine-emoji-input');
+  const sH = document.getElementById('routine-start-hour');
+  const sM = document.getElementById('routine-start-min');
+  const eH = document.getElementById('routine-end-hour');
+  const eM = document.getElementById('routine-end-min');
+
   if (editId) {
     const target = rawSourceList.find(r => String(r.id) === String(editId));
     if (!target) return;
@@ -85,13 +141,25 @@ function openRoutineFormModal(editId = null) {
       emojiInput.value = '📚';
       titleInput.value = target.title;
     }
-    timeInput.value = target.time || '09:00';
+    const parsed = parseRoutineTimeRange(target.time || '09:00');
+    ensureOptionValue(sH, parsed.startHour);
+    ensureOptionValue(sM, parsed.startMin);
+    if (parsed.endHour && parsed.endMin) {
+      ensureOptionValue(eH, parsed.endHour);
+      ensureOptionValue(eM, parsed.endMin);
+    } else {
+      eH.value = '';
+      eM.value = '';
+    }
     selectedRoutineDays = Array.isArray(target.days) && target.days.length > 0 ? [...target.days] : [...ALL_WEEKDAYS];
   } else {
     badge.textContent = isFixedMode ? '🔒 우리 방 고정 루틴 추가' : '✨ 나만의 루틴 만들기';
     emojiInput.value = '📚';
     titleInput.value = '';
-    timeInput.value = '09:00';
+    sH.value = '09';
+    sM.value = '00';
+    eH.value = '10';
+    eM.value = '00';
     selectedRoutineDays = [...ALL_WEEKDAYS];
   }
   renderRoutineDayButtons();
@@ -107,7 +175,12 @@ function closeRoutineFormModal() {
 async function saveCustomRoutine() {
   const emoji = document.getElementById('routine-emoji-input').value;
   const rawTitle = document.getElementById('routine-title-input').value.trim();
-  const time = document.getElementById('routine-time-input').value || '09:00';
+  const sH = document.getElementById('routine-start-hour').value || '09';
+  const sM = document.getElementById('routine-start-min').value || '00';
+  const eH = document.getElementById('routine-end-hour').value;
+  const eM = document.getElementById('routine-end-min').value;
+  const startStr = `${sH}:${sM}`;
+  const time = (eH !== '' && eM !== '') ? `${startStr} ~ ${eH}:${eM}` : startStr;
   const days = [...selectedRoutineDays];
   if (!rawTitle) {
     showToast('루틴 이름을 입력해 주세요!');
@@ -122,7 +195,7 @@ async function saveCustomRoutine() {
       if (idx !== -1) {
         currentGroup.fixedRoutines[idx] = { ...currentGroup.fixedRoutines[idx], title: fullTitle, time, days, type: 'check' };
       }
-      showToast('🔒 고정 루틴이 수정되어 전 멤버에게 동기화됩니다.');
+      showToast('🔒 고정 루틴이 수정되어 시간순으로 정렬되었습니다.');
     } else {
       currentGroup.fixedRoutines.push({
         id: 'gr_' + Date.now(),
@@ -132,8 +205,9 @@ async function saveCustomRoutine() {
         type: 'check',
         streak: 1
       });
-      showToast(`🔒 '${rawTitle}' 고정 루틴이 방 전체에 추가되었습니다!`);
+      showToast(`🔒 '${rawTitle}' (${time}) 루틴이 시간순으로 추가되었습니다!`);
     }
+    currentGroup.fixedRoutines = sortRoutinesByTime(currentGroup.fixedRoutines);
     closeRoutineFormModal();
     await syncFixedRoutinesToSupabase();
     renderTodayRoutines();
@@ -144,7 +218,7 @@ async function saveCustomRoutine() {
     if (idx !== -1) {
       routines[idx] = { ...routines[idx], title: fullTitle, time, days, type: 'check' };
     }
-    showToast('✏️ 루틴이 수정되었습니다.');
+    showToast('✏️ 루틴이 수정되어 시간순으로 정렬되었습니다.');
   } else {
     routines.push({
       id: Date.now() + Math.floor(Math.random() * 1000),
@@ -157,8 +231,9 @@ async function saveCustomRoutine() {
       completedDate: null,
       streak: 1
     });
-    showToast(`✅ '${rawTitle}' (${formatRoutineDaysBadge(days)}) 루틴이 추가되었습니다!`);
+    showToast(`✅ '${rawTitle}' (${time} · ${formatRoutineDaysBadge(days)}) 시간순으로 추가되었습니다!`);
   }
+  routines = sortRoutinesByTime(routines);
   localStorage.setItem('y40_routines', JSON.stringify(routines));
   if (typeof saveAccountToLocalRegistry === 'function') {
     saveAccountToLocalRegistry();
@@ -373,7 +448,7 @@ function renderTodayRoutines() {
         <div class="min-w-0 flex-1">
           <p class="text-[13px] font-extrabold truncate ${r.completed ? 'line-through text-[#94908A]' : 'text-[#0F3D38]'}">${escapeHtml(r.title)}</p>
           <div class="flex items-center gap-1.5 mt-1 text-[11px] text-[#94908A] tabular-nums flex-wrap">
-            <span>${escapeHtml(r.time)}</span>
+            <span class="font-mono font-bold text-[#0F3D38]">${escapeHtml(r.time)}</span>
             <span>·</span>
             <span class="text-[#0F3D38] font-bold bg-[#E2F4F0] px-1.5 py-0.2 rounded text-[10px]">${formatRoutineDaysBadge(r.days)}</span>
             <span>·</span>

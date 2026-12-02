@@ -60,7 +60,7 @@
       const { sourceTitle, tasks } = pendingImportPayload;
       const maxLimit = getMaxRoutinesLimit();
       if (mode === 'replace') {
-        routines = tasks.slice(0, maxLimit).map((t, idx) => ({
+        routines = sortRoutinesByTime(tasks.slice(0, maxLimit).map((t, idx) => ({
           id: Date.now() + idx,
           title: t.title,
           time: t.time || '09:00',
@@ -69,13 +69,13 @@
           restProtected: false,
           completedDate: null,
           streak: 1
-        }));
+        })));
         localStorage.setItem('y40_routines', JSON.stringify(routines));
         saveAccountToLocalRegistry();
         closeImportModeModal();
         renderTodayRoutines();
         switchTab('today');
-        showToast(`🔄 기존 루틴을 비우고 '${sourceTitle}' 세트로 교체했습니다!`);
+        showToast(`🔄 기존 루틴을 비우고 '${sourceTitle}' 세트로 시간순 교체했습니다!`);
       } else {
         const remainingSlots = maxLimit - routines.length;
         if (remainingSlots <= 0) {
@@ -96,7 +96,7 @@
           completedDate: null,
           streak: 1
         }));
-        routines = [...routines, ...toAdd];
+        routines = sortRoutinesByTime([...routines, ...toAdd]);
         localStorage.setItem('y40_routines', JSON.stringify(routines));
         saveAccountToLocalRegistry();
         closeImportModeModal();
@@ -105,7 +105,7 @@
         const skipped = tasks.length - toAdd.length;
         showToast(skipped > 0
           ? `➕ 무료 한도(5개)로 ${toAdd.length}개만 추가되었습니다. (PLUS 시 무제한)`
-          : `➕ '${sourceTitle}' 루틴 ${toAdd.length}개가 추가되었습니다!`);
+          : `➕ '${sourceTitle}' 루틴 ${toAdd.length}개가 시간순으로 추가되었습니다!`);
       }
     }
     function importRoutineToToday(id) {
@@ -129,11 +129,11 @@
     }
     function generateCustomDrafts() {
       const { goal, level, pattern } = customSelection;
-      const baseTime = pattern === '아침형' ? '07:30' : pattern === '올빼미형' ? '22:00' : '15:00';
+      const baseTime = pattern === '아침형' ? '07:30 ~ 08:00' : pattern === '올빼미형' ? '22:00 ~ 22:30' : '15:00 ~ 15:30';
       const duration = level === '입문' ? '15분' : level === '보통' ? '30분' : '50분';
       generatedDrafts = [
         { title: `🎯 ${pattern} ${goal} 핵심 ${duration} 집중`, time: baseTime, type: 'check' },
-        { title: '📝 오늘 실천 한 줄 기록 남기기', time: '21:30', type: 'check' }
+        { title: '📝 오늘 실천 한 줄 기록 남기기', time: '21:30 ~ 21:45', type: 'check' }
       ];
       document.getElementById('draft-summary-tag').textContent = `${goal} · ${level} · ${pattern}`;
       document.getElementById('generated-draft-items').innerHTML = generatedDrafts.map((d, i) => `<div class="bg-white p-2.5 rounded-xl border border-black/[0.08] font-bold text-[#0F3D38]">${i + 1}. ${d.title} (${d.time})</div>`).join('');
