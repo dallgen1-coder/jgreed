@@ -62,7 +62,7 @@ function openRoutineFormModal(editId = null) {
   if (!editId && rawSourceList.length >= maxLimit) {
     openPlusUpsellModal(
       '무료 플랜은 하루 최대 5개까지 등록할 수 있어요',
-      '타겟루틴 PLUS(월 1,900원)로 업그레이드하면 개수 제한 없이 무제한으로 루틴을 구성할 수 있습니다!'
+      '영포티루틴 PLUS(월 1,900원)로 업그레이드하면 개수 제한 없이 무제한으로 루틴을 구성할 수 있습니다!'
     );
     return;
   }
