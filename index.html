@@ -648,7 +648,7 @@
             <p id="peer-modal-bio" class="text-xs text-[#5F5C58] mt-0.5">상태메시지</p>
           </div>
         </div>
-        <div class="bg-[#F2FBF9] rounded-2xl p-3.5 border border-black/[0.06] space-y-2">
+        <div class="bg-[#F2FBF9] rounded-2xl p-3.5 border border-black/[0.06] space-y-2.5">
           <div class="flex items-center justify-between text-xs">
             <span class="font-bold text-[#5F5C58]">오늘 루틴 달성률</span>
             <span id="peer-modal-progress-text" class="font-extrabold text-[#0F3D38] tabular-nums">0%</span>
@@ -656,7 +656,16 @@
           <div class="w-full h-1.5 bg-black/[0.08] rounded-full overflow-hidden">
             <div id="peer-modal-progress-bar" class="h-full bg-[#10B981] rounded-full transition-all duration-300" style="width: 0%;"></div>
           </div>
-          <div id="peer-modal-recent-feed" class="pt-1 text-[11px] text-[#5F5C58] border-t border-black/[0.06]">
+          <div class="pt-2 border-t border-black/[0.06] space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold text-[#0F3D38]">📋 오늘의 세부 루틴 현황</span>
+              <span id="peer-modal-routines-count" class="text-[10px] font-bold text-[#10B981] tabular-nums"></span>
+            </div>
+            <div id="peer-modal-routines-list" class="max-h-36 overflow-y-auto no-scrollbar space-y-1.5">
+              <p class="text-[11px] text-[#94908A]">루틴 정보를 불러오는 중...</p>
+            </div>
+          </div>
+          <div id="peer-modal-recent-feed" class="pt-1.5 text-[11px] text-[#5F5C58] border-t border-black/[0.06]">
             최근 완료 기록이 없습니다.
           </div>
         </div>
@@ -1205,11 +1214,11 @@
     </div>
     <div id="toast-container" class="pointer-events-none absolute top-16 inset-x-4 z-40 flex flex-col items-center gap-2"></div>
   </div>
-  <script src="js/config.js?v=11"></script>
-  <script src="js/auth.js?v=11"></script>
-  <script src="js/room.js?v=11"></script>
-  <script src="js/routine.js?v=11"></script>
-  <script src="js/social.js?v=11"></script>
-  <script src="js/report.js?v=11"></script>
+  <script src="js/config.js?v=13"></script>
+  <script src="js/auth.js?v=13"></script>
+  <script src="js/room.js?v=13"></script>
+  <script src="js/routine.js?v=13"></script>
+  <script src="js/social.js?v=13"></script>
+  <script src="js/report.js?v=13"></script>
 </body>
 </html>
