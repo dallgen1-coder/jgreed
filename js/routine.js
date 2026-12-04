@@ -242,6 +242,46 @@ async function saveCustomRoutine() {
   renderTodayRoutines();
 }
 
+let pendingDeleteRoutineTarget = null;
+
+function openDeleteRoutineConfirmModal(id, fallbackIndex = -1, event = null) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  if (isViewingFixedGroupRoom() && !isCurrentRoomHost()) {
+    showToast('🔒 방장만 고정 루틴을 삭제할 수 있습니다.');
+    return;
+  }
+  const activeList = getActiveRoutinesList();
+  const targetObj = activeList.find(r => String(r.id) === String(id)) || (fallbackIndex >= 0 ? activeList[fallbackIndex] : null);
+  pendingDeleteRoutineTarget = { id, fallbackIndex };
+  const nameEl = document.getElementById('delete-routine-target-name');
+  if (nameEl) {
+    nameEl.textContent = targetObj ? targetObj.title : '선택한 루틴';
+  }
+  const modal = document.getElementById('delete-routine-confirm-modal');
+  if (modal) {
+    modal.classList.remove('hidden');
+  }
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function closeDeleteRoutineConfirmModal() {
+  pendingDeleteRoutineTarget = null;
+  const modal = document.getElementById('delete-routine-confirm-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+  }
+}
+
+async function confirmDeleteRoutineAction() {
+  if (!pendingDeleteRoutineTarget) return;
+  const { id, fallbackIndex } = pendingDeleteRoutineTarget;
+  closeDeleteRoutineConfirmModal();
+  await deleteCustomRoutine(id, fallbackIndex);
+}
+
 async function deleteCustomRoutine(id, fallbackIndex = -1) {
   if (isViewingFixedGroupRoom()) {
     if (!isCurrentRoomHost()) {
@@ -411,6 +451,7 @@ function renderTodayRoutines() {
     }
   }
 
+  refreshRestCouponsState(false);
   const activeList = getActiveRoutinesList();
   const isFixedMode = isViewingFixedGroupRoom();
   const canEditItem = !isFixedMode || isCurrentRoomHost();
@@ -430,31 +471,30 @@ function renderTodayRoutines() {
     const resolvedId = (r.id !== undefined && r.id !== null && r.id !== '') ? String(r.id) : `idx_${idx}`;
     const safeIdArg = `'${escapeHtml(resolvedId)}'`;
     const card = document.createElement('div');
-    card.className = `relative p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-2 ${
+    card.className = `relative p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
       r.completed ? 'bg-[#E2F4F0]/80 border-black/[0.05] opacity-75' : 'surface-card'
     }`;
-    const topRightDeleteBtn = canEditItem
-      ? `<button type="button" onclick="event.stopPropagation(); deleteCustomRoutine(${safeIdArg}, ${idx})" class="absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center text-[#94908A] hover:text-rose-500 hover:bg-rose-50 transition [&>svg]:pointer-events-none" title="루틴 삭제"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>`
+    const deleteBtnHtml = canEditItem
+      ? `<button type="button" onclick="event.stopPropagation(); openDeleteRoutineConfirmModal(${safeIdArg}, ${idx}, event)" class="w-7 h-7 rounded-full flex items-center justify-center text-[#94908A] hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition shrink-0 [&>svg]:pointer-events-none" title="루틴 삭제"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>`
       : '';
     let actionHtml = '';
     if (r.restProtected) {
       actionHtml = `<span class="text-[11px] font-extrabold bg-[#0F3D38] text-white px-2.5 py-1.5 rounded-xl">🌴 오늘 휴식 완료</span>`;
     } else if (r.completed) {
       const doneLabel = r.verifyMethod === 'photo' ? '📸 사진인증됨' : '☑️ 인증완료';
-      actionHtml = `<button type="button" onclick="toggleCheckRoutine(${safeIdArg})" class="flex items-center gap-1 bg-[#0F3D38] text-white text-xs font-bold px-3 py-1.5 rounded-xl active:scale-95 transition">${doneLabel}</button>`;
+      actionHtml = `<button type="button" onclick="event.stopPropagation(); toggleCheckRoutine(${safeIdArg})" class="flex items-center gap-1 bg-[#0F3D38] text-white text-xs font-bold px-3 py-1.5 rounded-xl active:scale-95 transition">${doneLabel}</button>`;
     } else {
-      actionHtml = `<button type="button" onclick="toggleCheckRoutine(${safeIdArg})" class="flex items-center gap-1 bg-[#F2FBF9] hover:bg-[#0F3D38] hover:text-white text-[#0F3D38] border border-black/[0.12] text-xs font-extrabold px-3.5 py-1.5 rounded-xl active:scale-95 transition">인증</button>`;
+      actionHtml = `<button type="button" onclick="event.stopPropagation(); toggleCheckRoutine(${safeIdArg})" class="flex items-center gap-1 bg-[#F2FBF9] hover:bg-[#0F3D38] hover:text-white text-[#0F3D38] border border-black/[0.12] text-xs font-extrabold px-3.5 py-1.5 rounded-xl active:scale-95 transition">인증</button>`;
     }
     const editDeleteBtns = canEditItem
       ? `<button type="button" onclick="event.stopPropagation(); openRoutineFormModal(${safeIdArg})" class="text-[#94908A] hover:text-[#0F3D38] ml-1 p-1.5 [&>svg]:pointer-events-none" title="수정"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>`
       : `<span class="text-[10px] font-bold text-[#94908A]">· 방장고정</span>`;
     card.innerHTML = `
-      ${topRightDeleteBtn}
       <div class="flex items-center gap-3 min-w-0 flex-1">
-        <button type="button" onclick="toggleCheckRoutine(${safeIdArg})" class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition ${r.completed ? 'bg-[#10B981] text-white' : 'border-2 border-neutral-300 hover:border-[#0F3D38]'}">
+        <button type="button" onclick="event.stopPropagation(); toggleCheckRoutine(${safeIdArg})" class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition ${r.completed ? 'bg-[#10B981] text-white' : 'border-2 border-neutral-300 hover:border-[#0F3D38]'}">
           ${r.completed ? '<i data-lucide="check" class="w-3.5 h-3.5 stroke-[2.5]"></i>' : ''}
         </button>
-        <div class="min-w-0 flex-1 pr-4">
+        <div class="min-w-0 flex-1">
           <p class="text-[13px] font-extrabold truncate ${r.completed ? 'line-through text-[#94908A]' : 'text-[#0F3D38]'}">${escapeHtml(r.title)}</p>
           <div class="flex items-center gap-1.5 mt-1 text-[11px] text-[#94908A] tabular-nums flex-wrap">
             <span class="font-mono font-bold text-[#0F3D38]">${escapeHtml(r.time)}</span>
@@ -466,7 +506,10 @@ function renderTodayRoutines() {
           </div>
         </div>
       </div>
-      <div class="shrink-0 ${canEditItem ? 'mt-2' : ''}">${actionHtml}</div>
+      <div class="flex items-center gap-2.5 shrink-0">
+        ${actionHtml}
+        ${deleteBtnHtml}
+      </div>
     `;
     container.appendChild(card);
   });
@@ -813,11 +856,16 @@ async function submitPhotoVerification() {
 
 // ================= 5. 쿠폰(하루 전체 휴식), 다이어리 한 줄 기록, 응원/찌르기, 방 관리 =================
 function openRestCouponModal() {
-  const after = Math.max(0, restCoupons - 1);
-  document.getElementById('modal-coupon-remain').textContent = String(restCoupons);
+  const { limit, used, remaining } = refreshRestCouponsState(false);
+  const after = Math.max(0, remaining - 1);
+  document.getElementById('modal-coupon-remain').textContent = String(remaining);
   document.getElementById('modal-coupon-after').textContent = String(after);
+  const limitInfoEl = document.getElementById('modal-coupon-limit-info');
+  if (limitInfoEl) {
+    limitInfoEl.textContent = `주간 한도 ${limit}장 · 이번 주 ${used}회 사용`;
+  }
   const confirmBtn = document.getElementById('confirm-full-day-rest-btn');
-  if (confirmBtn) confirmBtn.disabled = restCoupons <= 0;
+  if (confirmBtn) confirmBtn.disabled = remaining <= 0;
   document.getElementById('coupon-modal').classList.remove('hidden');
   lucide.createIcons();
 }
@@ -827,8 +875,9 @@ function closeRestCouponModal() {
 }
 
 async function applyFullDayRestCoupon() {
-  if (restCoupons <= 0) {
-    showToast('보유한 쉬는 날 쿠폰이 없습니다.');
+  const { remaining } = refreshRestCouponsState(false);
+  if (remaining <= 0) {
+    showToast('이번 주에 사용할 수 있는 쉬는 날 쿠폰이 모두 소진되었습니다. (매주 월요일 00:00 KST 리셋)');
     return;
   }
   const activeList = getActiveRoutinesList();
@@ -836,8 +885,8 @@ async function applyFullDayRestCoupon() {
     showToast('적용할 오늘의 루틴이 없습니다.');
     return;
   }
-  restCoupons -= 1;
-  localStorage.setItem('y40_coupons', String(restCoupons));
+  incrementWeeklyCouponUsedCount();
+  refreshRestCouponsState(false);
   const today = getTodayStr();
 
   if (isViewingFixedGroupRoom()) {
@@ -971,6 +1020,18 @@ function openRoomManageModal() {
   document.getElementById('manage-room-avatar-preview').innerHTML = renderRoomAvatarInnerHtml(tempManageRoomAvatar);
   document.getElementById('manage-room-edit-controls').classList.toggle('hidden', !amIHost);
   document.getElementById('manage-room-name-edit-row').classList.toggle('hidden', !amIHost);
+  const couponSel = document.getElementById('manage-room-weekly-coupon-select');
+  const couponHint = document.getElementById('manage-room-coupon-hint');
+  const curLimit = sanitizeWeeklyCouponLimit(currentGroup.weeklyCouponLimit, 2);
+  const curUsed = getWeeklyCouponUsedCount();
+  const curRemain = Math.max(0, curLimit - curUsed);
+  if (couponSel) {
+    couponSel.value = String(curLimit);
+    couponSel.disabled = !amIHost;
+  }
+  if (couponHint) {
+    couponHint.textContent = `이번 주 잔여 ${curRemain}장 (설정 주 ${curLimit}회 - 사용 ${curUsed}회) · 매주 월요일 00:00 (KST) 리셋`;
+  }
   document.getElementById('room-manage-member-count').textContent = String(membersList.length);
 
   const listEl = document.getElementById('room-manage-members-list');
@@ -1048,10 +1109,14 @@ async function saveRoomProfileChanges() {
       });
     }
   }
+  const couponSel = document.getElementById('manage-room-weekly-coupon-select');
+  const newWeeklyCouponLimit = sanitizeWeeklyCouponLimit(couponSel ? couponSel.value : currentGroup.weeklyCouponLimit, 2);
   currentGroup.name = newName;
   currentGroup.avatar = finalAvatar;
+  currentGroup.weeklyCouponLimit = newWeeklyCouponLimit;
   localStorage.setItem('y40_group_name', newName);
   localStorage.setItem('y40_group_avatar', finalAvatar);
+  localStorage.setItem('y40_group_weekly_coupon_limit', String(newWeeklyCouponLimit));
   saveRoomAvatarToMap(currentGroup.code, finalAvatar);
   upsertSavedRoom({
     code: currentGroup.code,
@@ -1060,19 +1125,26 @@ async function saveRoomProfileChanges() {
     id: currentGroup.id,
     routineMode: currentGroup.routineMode,
     hostNickname: currentGroup.hostNickname,
-    fixedRoutines: currentGroup.fixedRoutines
+    fixedRoutines: currentGroup.fixedRoutines,
+    weeklyCouponLimit: newWeeklyCouponLimit
   });
   if (typeof sb !== 'undefined' && sb && currentGroup.id) {
-    const { error } = await sb.from('groups').update({ name: newName, avatar_url: finalAvatar }).eq('id', currentGroup.id);
+    const { error } = await sb.from('groups').update({
+      name: newName,
+      avatar_url: finalAvatar,
+      weekly_coupon_limit: newWeeklyCouponLimit
+    }).eq('id', currentGroup.id);
     if (error) {
       await sb.from('groups').update({ name: newName }).eq('id', currentGroup.id);
     }
   }
+  refreshRestCouponsState(false);
   applyLobbyOrRoomView();
+  renderTodayRoutines();
   if (typeof updateHeaderUI === 'function') updateHeaderUI();
   if (typeof renderSavedRoomsLobby === 'function') renderSavedRoomsLobby();
   closeRoomManageModal();
-  showToast('✅ 그룹 이름과 사진이 수정되었습니다.');
+  showToast(`✅ 그룹 설정(주간 쿠폰 ${newWeeklyCouponLimit}회)이 저장되었습니다.`);
 }
 
 function switchReportGrassTab(mode) {

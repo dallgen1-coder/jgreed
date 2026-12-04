@@ -103,8 +103,7 @@
     function activatePlusMembership() {
       isPlusMember = true;
       localStorage.setItem('y40_is_plus', 'true');
-      restCoupons += 3;
-      localStorage.setItem('y40_coupons', String(restCoupons));
+      refreshRestCouponsState();
       saveAccountToLocalRegistry();
       updatePlusUI();
       showToast('🎉 영포티루틴 PLUS(월 1,900원)가 활성화되었습니다! 계획 무제한 · 유료 루틴 · 방 정원 6명 확장!');
@@ -144,7 +143,8 @@
       routineMode: localStorage.getItem('y40_group_mode') || 'PERSONAL_SHARE',
       hostNickname: localStorage.getItem('y40_group_host') || '',
       fixedRoutines: JSON.parse(localStorage.getItem('y40_group_fixed_routines') || '[]'),
-      kickedUsers: JSON.parse(localStorage.getItem('y40_group_kicked_users') || '[]')
+      kickedUsers: JSON.parse(localStorage.getItem('y40_group_kicked_users') || '[]'),
+      weeklyCouponLimit: Math.min(7, Math.max(0, Number(localStorage.getItem('y40_group_weekly_coupon_limit') ?? 2)))
     };
     function getRoomAvatarMap() {
       return JSON.parse(localStorage.getItem('y40_room_avatars') || '{}');
@@ -280,6 +280,7 @@
         routineMode: roomObj.routineMode || prev.routineMode || 'PERSONAL_SHARE',
         hostNickname: roomObj.hostNickname !== undefined ? roomObj.hostNickname : (prev.hostNickname || ''),
         fixedRoutines: roomObj.fixedRoutines !== undefined ? roomObj.fixedRoutines : (prev.fixedRoutines || []),
+        weeklyCouponLimit: roomObj.weeklyCouponLimit !== undefined ? Math.min(7, Math.max(0, Number(roomObj.weeklyCouponLimit))) : (prev.weeklyCouponLimit !== undefined ? prev.weeklyCouponLimit : 2),
         lastVisited: new Date().toISOString()
       };
       if (idx >= 0) {
@@ -323,6 +324,7 @@
       currentGroup.routineMode = target?.routineMode || 'PERSONAL_SHARE';
       currentGroup.hostNickname = target?.hostNickname || '';
       currentGroup.fixedRoutines = target?.fixedRoutines || [];
+      currentGroup.weeklyCouponLimit = target?.weeklyCouponLimit !== undefined ? Math.min(7, Math.max(0, Number(target.weeklyCouponLimit))) : 2;
       currentMember.id = target?.memberId || null;
       localStorage.setItem('y40_invite_code', currentGroup.code);
       localStorage.setItem('y40_group_name', currentGroup.name);
@@ -394,6 +396,7 @@
           if (addRoutineBtn) addRoutineBtn.classList.remove('hidden');
         }
       }
+      refreshRestCouponsState(false);
       updateHeaderUI();
       lucide.createIcons();
     }
@@ -469,6 +472,7 @@
     localStorage.setItem('y40_routines', JSON.stringify(routines));
     localStorage.setItem('y40_routine_active_date', activeRoutineDateKey);
     function checkAndResetDailyRoutines(notify = false) {
+      refreshRestCouponsState(notify);
       const nowToday = getTodayStr();
       if (nowToday !== activeRoutineDateKey) {
         activeRoutineDateKey = nowToday;
@@ -497,7 +501,105 @@
     let groupDailyHistory = JSON.parse(localStorage.getItem('y40_group_daily_history') || '{}');
     let reportGrassMode = 'personal';
     let weeklyDiaries = JSON.parse(localStorage.getItem('y40_weekly_diaries') || '[]');
-    let restCoupons = Number(localStorage.getItem('y40_coupons') ?? 2);
+    // ================= 주간 쉬는 날 쿠폰 (매주 월요일 00:00 KST 자동 리셋 & 이월 불가) =================
+    // 기존에 누적·증가되던 구버전 y40_coupons 값 초기화 (1회성 마이그레이션)
+    if (!localStorage.getItem('y40_weekly_coupon_migrated_v1')) {
+      localStorage.removeItem('y40_coupons');
+      localStorage.setItem('y40_weekly_coupon_migrated_v1', 'true');
+    }
+
+    function getKstMondayWeekKey(dateObj = new Date()) {
+      // KST (UTC+9) 기준 시각으로 변환
+      const utcMs = dateObj.getTime() + (dateObj.getTimezoneOffset() * 60000);
+      const kstDate = new Date(utcMs + 9 * 3600000);
+      const dayOfWeek = kstDate.getUTCDay(); // 0(일) ~ 6(토)
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      const monday = new Date(Date.UTC(
+        kstDate.getUTCFullYear(),
+        kstDate.getUTCMonth(),
+        kstDate.getUTCDate() + diffToMonday
+      ));
+      const y = monday.getUTCFullYear();
+      const m = String(monday.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(monday.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function sanitizeWeeklyCouponLimit(val, fallback = 2) {
+      if (val === undefined || val === null || val === '') return fallback;
+      const num = Number(val);
+      if (Number.isNaN(num)) return fallback;
+      return Math.min(7, Math.max(0, Math.floor(num)));
+    }
+
+    function getActiveCouponScopeKey() {
+      if (!isInLobbyHome && currentGroup && currentGroup.code) {
+        return `room_${currentGroup.code}`;
+      }
+      return 'personal_home';
+    }
+
+    function getWeeklyCouponLimitForCurrentContext() {
+      if (!isInLobbyHome && currentGroup && currentGroup.code) {
+        return sanitizeWeeklyCouponLimit(currentGroup.weeklyCouponLimit, 2);
+      }
+      return sanitizeWeeklyCouponLimit(localStorage.getItem('y40_personal_weekly_coupon_limit'), 2);
+    }
+
+    function getWeeklyCouponUsageStore() {
+      try {
+        return JSON.parse(localStorage.getItem('y40_weekly_coupon_usage') || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function getWeeklyCouponUsedCount() {
+      const store = getWeeklyCouponUsageStore();
+      const scope = getActiveCouponScopeKey();
+      const currentWeek = getKstMondayWeekKey();
+      const entry = store[scope];
+      if (!entry || entry.weekKey !== currentWeek) {
+        // 월요일 00:00 (KST)이 지나 주차가 바뀌면 사용 횟수 0으로 자동 리셋 (미사용 쿠폰 이월 불가)
+        if (entry && entry.weekKey !== currentWeek) {
+          store[scope] = { weekKey: currentWeek, used: 0 };
+          localStorage.setItem('y40_weekly_coupon_usage', JSON.stringify(store));
+        }
+        return 0;
+      }
+      return Math.max(0, Math.floor(Number(entry.used) || 0));
+    }
+
+    function incrementWeeklyCouponUsedCount() {
+      const store = getWeeklyCouponUsageStore();
+      const scope = getActiveCouponScopeKey();
+      const currentWeek = getKstMondayWeekKey();
+      const prevUsed = (store[scope] && store[scope].weekKey === currentWeek)
+        ? Math.max(0, Math.floor(Number(store[scope].used) || 0))
+        : 0;
+      store[scope] = { weekKey: currentWeek, used: prevUsed + 1 };
+      localStorage.setItem('y40_weekly_coupon_usage', JSON.stringify(store));
+    }
+
+    let restCoupons = 2;
+    let lastKnownKstWeekKey = getKstMondayWeekKey();
+
+    function refreshRestCouponsState(notifyReset = false) {
+      const currentWeek = getKstMondayWeekKey();
+      const weekChanged = lastKnownKstWeekKey && lastKnownKstWeekKey !== currentWeek;
+      lastKnownKstWeekKey = currentWeek;
+      const limit = getWeeklyCouponLimitForCurrentContext();
+      const used = getWeeklyCouponUsedCount();
+      // 잔여 쿠폰 = 설정된 주간 쿠폰 한도 - 이번 주 사용 횟수 (최소 0, 최대 설정 한도 — 이월 불가)
+      restCoupons = Math.max(0, limit - used);
+      const badgeEl = document.getElementById('coupon-count-text');
+      if (badgeEl) badgeEl.textContent = String(restCoupons);
+      if (notifyReset && weekChanged) {
+        showToast(`🎫 월요일 00:00 (KST) 기준으로 주간 쉬는 날 쿠폰이 ${limit}장으로 초기화되었습니다!`);
+      }
+      return { limit, used, remaining: restCoupons };
+    }
+    refreshRestCouponsState(false);
     let friendsList = JSON.parse(localStorage.getItem('y40_friends') || '[]');
     let receivedFriendRequests = JSON.parse(localStorage.getItem('y40_friend_req_in') || '[]');
     let sentFriendRequests = JSON.parse(localStorage.getItem('y40_friend_req_out') || '[]');

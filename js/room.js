@@ -94,6 +94,12 @@
         currentGroup.routineMode = groupData.routine_mode || currentGroup.routineMode || 'PERSONAL_SHARE';
         currentGroup.hostNickname = groupData.host_nickname || currentGroup.hostNickname || '';
         currentGroup.fixedRoutines = Array.isArray(groupData.fixed_routines) ? groupData.fixed_routines : (currentGroup.fixedRoutines || []);
+        if (groupData.weekly_coupon_limit !== undefined && groupData.weekly_coupon_limit !== null) {
+          currentGroup.weeklyCouponLimit = sanitizeWeeklyCouponLimit(groupData.weekly_coupon_limit, 2);
+        } else {
+          currentGroup.weeklyCouponLimit = sanitizeWeeklyCouponLimit(currentGroup.weeklyCouponLimit, 2);
+        }
+        localStorage.setItem('y40_group_weekly_coupon_limit', String(currentGroup.weeklyCouponLimit));
         currentGroup.kickedUsers = kickedList;
         localStorage.setItem('y40_group_id', currentGroup.id);
         localStorage.setItem('y40_group_name', currentGroup.name);
@@ -113,7 +119,8 @@
         memberId: currentMember.id,
         routineMode: currentGroup.routineMode,
         hostNickname: currentGroup.hostNickname,
-        fixedRoutines: currentGroup.fixedRoutines
+        fixedRoutines: currentGroup.fixedRoutines,
+        weeklyCouponLimit: currentGroup.weeklyCouponLimit
       });
       if (activeRoomChannel) {
         sb.removeChannel(activeRoomChannel);
@@ -147,6 +154,10 @@
             currentGroup.routineMode = payload.new.routine_mode || currentGroup.routineMode;
             currentGroup.hostNickname = payload.new.host_nickname || currentGroup.hostNickname;
             currentGroup.fixedRoutines = Array.isArray(payload.new.fixed_routines) ? payload.new.fixed_routines : [];
+            if (payload.new.weekly_coupon_limit !== undefined && payload.new.weekly_coupon_limit !== null) {
+              currentGroup.weeklyCouponLimit = sanitizeWeeklyCouponLimit(payload.new.weekly_coupon_limit, 2);
+              localStorage.setItem('y40_group_weekly_coupon_limit', String(currentGroup.weeklyCouponLimit));
+            }
             persistFixedGroupState();
             upsertSavedRoom({
               code: currentGroup.code,
@@ -155,7 +166,8 @@
               id: currentGroup.id,
               routineMode: currentGroup.routineMode,
               hostNickname: currentGroup.hostNickname,
-              fixedRoutines: currentGroup.fixedRoutines
+              fixedRoutines: currentGroup.fixedRoutines,
+              weeklyCouponLimit: currentGroup.weeklyCouponLimit
             });
             applyLobbyOrRoomView();
             renderTodayRoutines();
@@ -417,6 +429,8 @@
       const pInput = document.getElementById('new-room-photo-input');
       if (pInput) pInput.value = '';
       document.getElementById('new-room-title-input').value = '';
+      const couponSelect = document.getElementById('new-room-weekly-coupon-select');
+      if (couponSelect) couponSelect.value = '2';
       const fixedRadio = document.querySelector('input[name="roomRoutineMode"][value="FIXED_GROUP"]');
       if (fixedRadio) fixedRadio.checked = true;
       updateCreateRoomModeCardStyle();
@@ -476,18 +490,21 @@
     async function submitCreateRoomWithMode() {
       const customTitle = document.getElementById('new-room-title-input').value.trim();
       const selectedMode = document.querySelector('input[name="roomRoutineMode"]:checked')?.value || 'FIXED_GROUP';
+      const couponSel = document.getElementById('new-room-weekly-coupon-select');
+      const weeklyCouponLimit = sanitizeWeeklyCouponLimit(couponSel ? couponSel.value : 2, 2);
       let finalRoomAvatar = tempNewRoomAvatar || '🎯';
       if (tempNewRoomPhotoFile) {
         const uploaded = await uploadOrCompressRoomPhoto(tempNewRoomPhotoFile);
         if (uploaded) finalRoomAvatar = uploaded;
       }
       closeCreateRoomModeModal();
-      await createNewGroupRoom(selectedMode, customTitle, finalRoomAvatar);
+      await createNewGroupRoom(selectedMode, customTitle, finalRoomAvatar, weeklyCouponLimit);
     }
 
-    async function createNewGroupRoom(routineMode = 'FIXED_GROUP', customTitle = '', roomAvatar = '🎯') {
+    async function createNewGroupRoom(routineMode = 'FIXED_GROUP', customTitle = '', roomAvatar = '🎯', weeklyCouponLimit = 2) {
       const randomCode = generateNumeric6Code();
       const roomIsPlus = Boolean(isPlusMember);
+      const validWeeklyCoupon = sanitizeWeeklyCouponLimit(weeklyCouponLimit, 2);
       currentGroup.code = randomCode;
       currentGroup.name = customTitle || `그룹 (${randomCode})`;
       currentGroup.avatar = roomAvatar || '🎯';
@@ -496,6 +513,7 @@
       currentGroup.routineMode = routineMode;
       currentGroup.hostNickname = currentMember.nickname || '게스트';
       currentGroup.fixedRoutines = [];
+      currentGroup.weeklyCouponLimit = validWeeklyCoupon;
       currentMember.id = null;
       isInLobbyHome = false;
       localStorage.removeItem('y40_member_id');
@@ -503,6 +521,7 @@
       localStorage.setItem('y40_invite_code', randomCode);
       localStorage.setItem('y40_group_name', currentGroup.name);
       localStorage.setItem('y40_group_avatar', currentGroup.avatar);
+      localStorage.setItem('y40_group_weekly_coupon_limit', String(validWeeklyCoupon));
       saveRoomAvatarToMap(randomCode, currentGroup.avatar);
       localStorage.setItem('y40_in_lobby', 'false');
       persistFixedGroupState();
@@ -518,7 +537,11 @@
           host_nickname: currentGroup.hostNickname,
           fixed_routines: []
         };
-        let { data, error } = await sb.from('groups').insert([{ ...insertPayload, avatar_url: currentGroup.avatar }]).select().single();
+        let { data, error } = await sb.from('groups').insert([{
+          ...insertPayload,
+          avatar_url: currentGroup.avatar,
+          weekly_coupon_limit: validWeeklyCoupon
+        }]).select().single();
         if (error) {
           const fallbackRes = await sb.from('groups').insert([insertPayload]).select().single();
           data = fallbackRes.data;
@@ -534,7 +557,8 @@
           memberId: 'local-me',
           routineMode,
           hostNickname: currentGroup.hostNickname,
-          fixedRoutines: []
+          fixedRoutines: [],
+          weeklyCouponLimit: validWeeklyCoupon
         });
         updateHeaderUI();
       }
@@ -593,6 +617,10 @@
           currentGroup.routineMode = targetGroup.routine_mode || 'PERSONAL_SHARE';
           currentGroup.hostNickname = targetGroup.host_nickname || '';
           currentGroup.fixedRoutines = Array.isArray(targetGroup.fixed_routines) ? targetGroup.fixed_routines : [];
+          currentGroup.weeklyCouponLimit = (targetGroup.weekly_coupon_limit !== undefined && targetGroup.weekly_coupon_limit !== null)
+            ? sanitizeWeeklyCouponLimit(targetGroup.weekly_coupon_limit, 2)
+            : (existingSaved?.weeklyCouponLimit !== undefined ? existingSaved.weeklyCouponLimit : 2);
+          localStorage.setItem('y40_group_weekly_coupon_limit', String(currentGroup.weeklyCouponLimit));
           isInLobbyHome = false;
 
           localStorage.setItem('y40_invite_code', code);
