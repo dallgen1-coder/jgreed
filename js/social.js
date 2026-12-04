@@ -115,6 +115,162 @@
       } catch (e) {}
     }
 
+    async function fetchAndRenderPeerRoutines(target) {
+      const listEl = document.getElementById('peer-modal-routines-list');
+      const countEl = document.getElementById('peer-modal-routines-count');
+      if (!listEl) return;
+
+      let items = null;
+
+      // 1) 그룹 고정 스케줄 방인 경우: 방 공통 루틴 + 피드 완료 기록으로 즉시 구성
+      if (isViewingFixedGroupRoom() && Array.isArray(currentGroup.fixedRoutines) && currentGroup.fixedRoutines.length > 0) {
+        const peerFeeds = liveFeeds.filter(f => f.author === target.nickname && !f.isPrivate);
+        items = sortRoutinesByTime(currentGroup.fixedRoutines.filter(isRoutineActiveToday)).map(fr => {
+          const matchedFeed = peerFeeds.find(f => f.text && f.text.includes(fr.title));
+          return {
+            title: fr.title,
+            time: fr.time || '',
+            completed: Boolean(matchedFeed) || Number(target.progress) === 100,
+            verifyMethod: matchedFeed?.photoUrl ? 'photo' : (matchedFeed ? 'check' : null)
+          };
+        });
+      }
+
+      // 2) 실시간 캐시 또는 member 객체의 routines_snapshot 확인
+      if (!items || items.length === 0) {
+        if (Array.isArray(target.routines_snapshot) && target.routines_snapshot.length > 0) {
+          items = target.routines_snapshot;
+        } else if (window.memberRoutinesCache && Array.isArray(window.memberRoutinesCache[target.nickname])) {
+          items = window.memberRoutinesCache[target.nickname];
+        }
+      }
+
+      // 3) Supabase DB(group_members 또는 dc_users)에서 상대방 루틴 조회
+      if ((!items || items.length === 0) && sb) {
+        try {
+          if (target.id && target.id !== 'local-me') {
+            const { data: gmRow } = await sb
+              .from('group_members')
+              .select('routines_snapshot')
+              .eq('id', target.id)
+              .maybeSingle();
+            if (gmRow && Array.isArray(gmRow.routines_snapshot) && gmRow.routines_snapshot.length > 0) {
+              items = gmRow.routines_snapshot;
+            }
+          }
+          if (!items || items.length === 0) {
+            const { data: dcRow } = await sb
+              .from('dc_users')
+              .select('routines')
+              .eq('nickname', target.nickname)
+              .maybeSingle();
+            if (dcRow && Array.isArray(dcRow.routines) && dcRow.routines.length > 0) {
+              const today = getTodayStr();
+              items = sortRoutinesByTime(dcRow.routines.filter(isRoutineActiveToday)).map(r => ({
+                title: r.title,
+                time: r.time || '',
+                completed: (r.completed === true && r.completedDate === today) || (r.restProtected === true && r.completedDate === today),
+                restProtected: r.restProtected === true && r.completedDate === today,
+                verifyMethod: r.verifyMethod || null
+              }));
+            }
+          }
+        } catch (e) {}
+      }
+
+      // 4) 피드 기록에서 추론 가능한 루틴이 있다면 보완
+      if (!items || items.length === 0) {
+        const peerFeeds = liveFeeds.filter(f => f.author === target.nickname && !f.isPrivate && f.text && f.text.startsWith('['));
+        if (peerFeeds.length > 0) {
+          const seen = new Set();
+          items = [];
+          peerFeeds.forEach(f => {
+            const m = f.text.match(/^\[(.+?)\]/);
+            if (m && !seen.has(m[1])) {
+              seen.add(m[1]);
+              items.push({
+                title: m[1],
+                time: f.time || '',
+                completed: true,
+                verifyMethod: f.photoUrl ? 'photo' : 'check'
+              });
+            }
+          });
+        }
+      }
+
+      if (items && items.length > 0) {
+        if (!window.memberRoutinesCache) window.memberRoutinesCache = {};
+        window.memberRoutinesCache[target.nickname] = items;
+      }
+
+      renderPeerRoutineDetails(target, items);
+    }
+
+    function renderPeerRoutineDetails(target, overrideItems = null) {
+      const listEl = document.getElementById('peer-modal-routines-list');
+      const countEl = document.getElementById('peer-modal-routines-count');
+      if (!listEl) return;
+
+      const items = overrideItems
+        || (window.memberRoutinesCache && window.memberRoutinesCache[target.nickname])
+        || target.routines_snapshot
+        || [];
+
+      if (!items || items.length === 0) {
+        if (countEl) countEl.textContent = target.status_text ? '' : '0개';
+        listEl.innerHTML = `
+          <div class="bg-white rounded-xl p-2.5 border border-black/[0.06] text-[11px] text-[#5F5C58] text-center">
+            상대방이 아직 세부 루틴을 동기화하지 않았습니다.<br/>
+            <span class="text-[10px] text-[#94908A]">(${escapeHtml(target.status_text || '목표 루틴 대기 중')})</span>
+          </div>
+        `;
+        return;
+      }
+
+      const sorted = sortRoutinesByTime(items);
+      const doneCnt = sorted.filter(r => r.completed).length;
+      if (countEl) countEl.textContent = `${doneCnt}/${sorted.length}개 달성`;
+
+      listEl.innerHTML = sorted.map(r => {
+        const isDone = Boolean(r.completed);
+        const statusBadge = r.restProtected
+          ? '<span class="text-[9px] font-extrabold bg-[#0F3D38] text-white px-1.5 py-0.5 rounded-md shrink-0">🌴 휴식</span>'
+          : isDone
+            ? `<span class="text-[9px] font-extrabold bg-[#10B981]/15 text-[#059669] px-1.5 py-0.5 rounded-md shrink-0">${r.verifyMethod === 'photo' ? '📸 사진완료' : '✅ 완료'}</span>`
+            : `<button type="button" onclick="pokeSpecificPeerRoutine('${escapeHtml(target.id)}', '${escapeHtml(target.nickname)}', '${escapeHtml(r.title)}')" class="text-[9px] font-extrabold bg-white hover:bg-[#0F3D38] hover:text-white text-[#0F3D38] border border-black/[0.12] px-1.5 py-0.5 rounded-md shrink-0 transition">👉 콕 찌르기</button>`;
+
+        return `
+          <div class="bg-white rounded-xl px-2.5 py-2 border border-black/[0.06] flex items-center justify-between gap-2 ${isDone ? 'opacity-75' : ''}">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] shrink-0 ${isDone ? 'bg-[#10B981] text-white font-bold' : 'border border-neutral-300 text-transparent'}">✓</span>
+              <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-extrabold truncate ${isDone ? 'line-through text-[#94908A]' : 'text-[#0F3D38]'}">${escapeHtml(r.title)}</p>
+                ${r.time ? `<span class="text-[9px] font-mono font-bold text-[#5F5C58] block">${escapeHtml(r.time)}</span>` : ''}
+              </div>
+            </div>
+            ${statusBadge}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function pokeSpecificPeerRoutine(memberId, nickname, routineTitle) {
+      closePeerProfileModal();
+      const card = document.getElementById(`peer-card-${memberId}`);
+      if (card) {
+        card.classList.remove('animate-poke');
+        void card.offsetWidth;
+        card.classList.add('animate-poke');
+      }
+      await pushFeedToBackend({
+        author: currentMember.nickname,
+        text: `👉 ${nickname}님의 [${routineTitle}] 루틴 도전을 콕 찔러 응원합니다!`,
+        isPrivate: false
+      });
+      showToast(`👉 ${nickname}님의 '${routineTitle}' 루틴을 콕 찔렀습니다!`);
+    }
+
     function openPeerProfileModal(memberIdOrNick) {
       const target = membersList.find(m => String(m.id) === String(memberIdOrNick) || m.nickname === memberIdOrNick);
       if (!target) return;
@@ -140,6 +296,14 @@
       const pct = Number(target.progress) || 0;
       document.getElementById('peer-modal-progress-text').textContent = `${pct}%`;
       document.getElementById('peer-modal-progress-bar').style.width = `${pct}%`;
+
+      if (activeRoomChannel) {
+        try {
+          activeRoomChannel.send({ type: 'broadcast', event: 'request_routines_sync', payload: { from: currentMember.nickname } });
+        } catch (e) {}
+      }
+      fetchAndRenderPeerRoutines(target);
+
       const recentFeed = liveFeeds.find(f => f.author === target.nickname && !f.isPrivate);
       document.getElementById('peer-modal-recent-feed').textContent = recentFeed
         ? `최근 활동: ${recentFeed.text} (${recentFeed.time})`

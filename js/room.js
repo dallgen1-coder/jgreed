@@ -187,8 +187,59 @@
             showToast(`🔔 ${row.author_name}: ${row.content}`);
           }
         })
-        .subscribe();
+        .on('broadcast', { event: 'member_routines_sync' }, ({ payload }) => {
+          if (!payload || !payload.nickname) return;
+          if (!window.memberRoutinesCache) window.memberRoutinesCache = {};
+          window.memberRoutinesCache[payload.nickname] = Array.isArray(payload.routines) ? payload.routines : [];
+          const m = membersList.find(item => item.nickname === payload.nickname);
+          if (m) m.routines_snapshot = window.memberRoutinesCache[payload.nickname];
+          if (selectedPeerMember && selectedPeerMember.nickname === payload.nickname && typeof renderPeerRoutineDetails === 'function') {
+            renderPeerRoutineDetails(selectedPeerMember);
+          }
+        })
+        .on('broadcast', { event: 'request_routines_sync' }, () => {
+          if (typeof buildMyRoutineSnapshot === 'function') {
+            broadcastMyRoutineSnapshot(buildMyRoutineSnapshot());
+          }
+        })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            try {
+              activeRoomChannel.send({ type: 'broadcast', event: 'request_routines_sync', payload: { from: currentMember.nickname } });
+              if (typeof buildMyRoutineSnapshot === 'function') {
+                broadcastMyRoutineSnapshot(buildMyRoutineSnapshot());
+              }
+            } catch (e) {}
+          }
+        });
       return true;
+    }
+
+    function buildMyRoutineSnapshot() {
+      return getActiveRoutinesList().map(r => ({
+        id: r.id,
+        title: r.title,
+        time: r.time || '',
+        completed: Boolean(r.completed),
+        restProtected: Boolean(r.restProtected),
+        verifyMethod: r.verifyMethod || null
+      }));
+    }
+
+    function broadcastMyRoutineSnapshot(snapshot) {
+      if (!activeRoomChannel || !currentMember.nickname) return;
+      try {
+        activeRoomChannel.send({
+          type: 'broadcast',
+          event: 'member_routines_sync',
+          payload: {
+            nickname: currentMember.nickname,
+            memberId: currentMember.id,
+            routines: snapshot,
+            updatedAt: new Date().toISOString()
+          }
+        });
+      } catch (e) {}
     }
 
     async function syncMyMemberRecord() {
@@ -196,19 +247,30 @@
       const bioPrefix = currentMember.bio ? `💬 ${currentMember.bio} · ` : '';
       const statusText = `${bioPrefix}${done}/${total} 루틴 완료`;
       const encodedAvatar = getEncodedAvatarValue();
+      const routineSnapshot = buildMyRoutineSnapshot();
+
+      if (!window.memberRoutinesCache) window.memberRoutinesCache = {};
+      if (currentMember.nickname) {
+        window.memberRoutinesCache[currentMember.nickname] = routineSnapshot;
+      }
+
       if (!sb || !currentGroup.id) {
         membersList = [{
           id: 'local-me',
           nickname: currentMember.nickname,
           avatar: encodedAvatar,
           progress: pct,
-          status_text: statusText
+          status_text: statusText,
+          routines_snapshot: routineSnapshot
         }];
         renderGroupMembers();
         return;
       }
+
+      broadcastMyRoutineSnapshot(routineSnapshot);
+
       if (currentMember.id) {
-        const { data } = await sb.from('group_members').update({
+        let { data, error } = await sb.from('group_members').update({
           group_id: currentGroup.id,
           nickname: currentMember.nickname,
           avatar: encodedAvatar,
@@ -216,19 +278,50 @@
           completed_count: done,
           total_count: total,
           status_text: statusText,
+          routines_snapshot: routineSnapshot,
           updated_at: new Date().toISOString()
         }).eq('id', currentMember.id).select().maybeSingle();
+
+        if (error) {
+          const fallback = await sb.from('group_members').update({
+            group_id: currentGroup.id,
+            nickname: currentMember.nickname,
+            avatar: encodedAvatar,
+            progress: pct,
+            completed_count: done,
+            total_count: total,
+            status_text: statusText,
+            updated_at: new Date().toISOString()
+          }).eq('id', currentMember.id).select().maybeSingle();
+          data = fallback.data;
+        }
         if (data) return;
       }
-      const { data: inserted } = await sb.from('group_members').insert([{
+
+      let { data: inserted, error: insErr } = await sb.from('group_members').insert([{
         group_id: currentGroup.id,
         nickname: currentMember.nickname,
         avatar: encodedAvatar,
         progress: pct,
         completed_count: done,
         total_count: total,
-        status_text: statusText
+        status_text: statusText,
+        routines_snapshot: routineSnapshot
       }]).select().single();
+
+      if (insErr) {
+        const fallbackIns = await sb.from('group_members').insert([{
+          group_id: currentGroup.id,
+          nickname: currentMember.nickname,
+          avatar: encodedAvatar,
+          progress: pct,
+          completed_count: done,
+          total_count: total,
+          status_text: statusText
+        }]).select().single();
+        inserted = fallbackIns.data;
+      }
+
       if (inserted) {
         currentMember.id = inserted.id;
         localStorage.setItem('y40_member_id', inserted.id);
