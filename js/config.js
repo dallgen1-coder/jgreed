@@ -475,17 +475,24 @@
         routines = normalizeRoutinesForToday(routines);
         localStorage.setItem('y40_routines', JSON.stringify(routines));
         localStorage.setItem('y40_routine_active_date', nowToday);
-        saveAccountToLocalRegistry();
-        updateTodayDateBadge();
-      updateSoundToggleBtn();
-      updateBullseyeStreakBadge();
-        renderTodayRoutines();
-        renderReportAndDiary();
+        if (typeof saveAccountToLocalRegistry === 'function') {
+          saveAccountToLocalRegistry();
+        }
+        if (typeof updateTodayDateBadge === 'function') updateTodayDateBadge();
+        if (typeof updateSoundToggleBtn === 'function') updateSoundToggleBtn();
+        if (typeof updateBullseyeStreakBadge === 'function') updateBullseyeStreakBadge();
+        if (typeof renderTodayRoutines === 'function') renderTodayRoutines();
+        if (typeof renderGroupMembers === 'function') renderGroupMembers();
+        if (typeof renderReportAndDiary === 'function') renderReportAndDiary();
+        if (!isInLobbyHome && typeof syncMyMemberRecord === 'function') {
+          syncMyMemberRecord();
+        }
         if (notify) {
-          showToast('🌅 새로운 하루가 시작되어 오늘 루틴이 초기화되었습니다!');
+          showToast('🌅 새로운 하루가 시작되어 오늘 루틴과 달성률이 초기화되었습니다!');
         }
       }
     }
+    setInterval(() => checkAndResetDailyRoutines(true), 60 * 1000);
     let dailyHistory = JSON.parse(localStorage.getItem('y40_daily_history') || '{}');
     let groupDailyHistory = JSON.parse(localStorage.getItem('y40_group_daily_history') || '{}');
     let reportGrassMode = 'personal';

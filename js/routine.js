@@ -289,6 +289,15 @@ async function deleteCustomRoutine(id, fallbackIndex = -1) {
 }
 
 // ================= 3. 루틴 & 멤버 렌더링 =================
+function getEffectiveMemberTodayProgress(m, myCurPct) {
+  const isMe = m.id === currentMember.id || m.nickname === currentMember.nickname;
+  if (isMe) return myCurPct;
+  const today = getTodayStr();
+  const updatedStr = m.updated_date || (m.updated_at ? String(m.updated_at).slice(0, 10) : today);
+  if (updatedStr !== today) return 0;
+  return Number(m.progress) || 0;
+}
+
 function calcMyProgress() {
   const activeList = getActiveRoutinesList();
   const total = activeList.length;
@@ -309,10 +318,7 @@ function updateGroupSplitDashboard(myPct, myDone, myTotal) {
   }
   if (splitMyBar) splitMyBar.style.width = `${myPct}%`;
   const effectiveMembers = membersList.length > 0
-    ? membersList.map(m => {
-        const isMe = m.id === currentMember.id || m.nickname === currentMember.nickname;
-        return isMe ? { ...m, progress: myPct } : { ...m, progress: Number(m.progress) || 0 };
-      })
+    ? membersList.map(m => ({ ...m, progress: getEffectiveMemberTodayProgress(m, myPct) }))
     : [{ nickname: currentMember.nickname || '나', progress: myPct }];
   const memberCount = effectiveMembers.length;
   const finishers = effectiveMembers.filter(m => (Number(m.progress) || 0) >= 100).length;
@@ -424,9 +430,12 @@ function renderTodayRoutines() {
     const resolvedId = (r.id !== undefined && r.id !== null && r.id !== '') ? String(r.id) : `idx_${idx}`;
     const safeIdArg = `'${escapeHtml(resolvedId)}'`;
     const card = document.createElement('div');
-    card.className = `p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-2 ${
+    card.className = `relative p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-2 ${
       r.completed ? 'bg-[#E2F4F0]/80 border-black/[0.05] opacity-75' : 'surface-card'
     }`;
+    const topRightDeleteBtn = canEditItem
+      ? `<button type="button" onclick="event.stopPropagation(); deleteCustomRoutine(${safeIdArg}, ${idx})" class="absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center text-[#94908A] hover:text-rose-500 hover:bg-rose-50 transition [&>svg]:pointer-events-none" title="루틴 삭제"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>`
+      : '';
     let actionHtml = '';
     if (r.restProtected) {
       actionHtml = `<span class="text-[11px] font-extrabold bg-[#0F3D38] text-white px-2.5 py-1.5 rounded-xl">🌴 오늘 휴식 완료</span>`;
@@ -437,15 +446,15 @@ function renderTodayRoutines() {
       actionHtml = `<button type="button" onclick="toggleCheckRoutine(${safeIdArg})" class="flex items-center gap-1 bg-[#F2FBF9] hover:bg-[#0F3D38] hover:text-white text-[#0F3D38] border border-black/[0.12] text-xs font-extrabold px-3.5 py-1.5 rounded-xl active:scale-95 transition">인증</button>`;
     }
     const editDeleteBtns = canEditItem
-      ? `<button type="button" onclick="event.stopPropagation(); openRoutineFormModal(${safeIdArg})" class="text-[#94908A] hover:text-[#0F3D38] ml-1 p-1.5 [&>svg]:pointer-events-none" title="수정"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-         <button type="button" onclick="event.stopPropagation(); deleteCustomRoutine(${safeIdArg}, ${idx})" class="text-[#94908A] hover:text-rose-500 p-1.5 [&>svg]:pointer-events-none" title="삭제"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`
+      ? `<button type="button" onclick="event.stopPropagation(); openRoutineFormModal(${safeIdArg})" class="text-[#94908A] hover:text-[#0F3D38] ml-1 p-1.5 [&>svg]:pointer-events-none" title="수정"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>`
       : `<span class="text-[10px] font-bold text-[#94908A]">· 방장고정</span>`;
     card.innerHTML = `
+      ${topRightDeleteBtn}
       <div class="flex items-center gap-3 min-w-0 flex-1">
         <button type="button" onclick="toggleCheckRoutine(${safeIdArg})" class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition ${r.completed ? 'bg-[#10B981] text-white' : 'border-2 border-neutral-300 hover:border-[#0F3D38]'}">
           ${r.completed ? '<i data-lucide="check" class="w-3.5 h-3.5 stroke-[2.5]"></i>' : ''}
         </button>
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 pr-4">
           <p class="text-[13px] font-extrabold truncate ${r.completed ? 'line-through text-[#94908A]' : 'text-[#0F3D38]'}">${escapeHtml(r.title)}</p>
           <div class="flex items-center gap-1.5 mt-1 text-[11px] text-[#94908A] tabular-nums flex-wrap">
             <span class="font-mono font-bold text-[#0F3D38]">${escapeHtml(r.time)}</span>
@@ -457,7 +466,7 @@ function renderTodayRoutines() {
           </div>
         </div>
       </div>
-      <div class="shrink-0">${actionHtml}</div>
+      <div class="shrink-0 ${canEditItem ? 'mt-2' : ''}">${actionHtml}</div>
     `;
     container.appendChild(card);
   });
@@ -517,10 +526,10 @@ function renderGroupMembers() {
   }
   container.innerHTML = '';
   const { pct: myCurPct, done: myCurDone, total: myCurTotal } = calcMyProgress();
-  const syncedMembers = membersList.map(m => {
-    const isMe = m.id === currentMember.id || m.nickname === currentMember.nickname;
-    return isMe ? { ...m, progress: myCurPct } : { ...m, progress: Number(m.progress) || 0 };
-  });
+  const syncedMembers = membersList.map(m => ({
+    ...m,
+    progress: getEffectiveMemberTodayProgress(m, myCurPct)
+  }));
   const finishersCount = syncedMembers.filter(m => m.progress >= 100).length;
   const avgPct = syncedMembers.length === 0
     ? 0
@@ -1007,26 +1016,63 @@ function handleManageRoomPhotoSelect(event) {
 }
 
 async function saveRoomProfileChanges() {
-  if (!isCurrentRoomHost()) return;
-  const newName = document.getElementById('manage-room-name-input').value.trim();
-  if (!newName) { showToast('방 이름을 입력해 주세요!'); return; }
-  let finalAvatar = tempManageRoomAvatar;
+  if (!isCurrentRoomHost()) {
+    showToast('🔒 방장만 그룹 정보를 수정할 수 있습니다.');
+    return;
+  }
+  const nameInput = document.getElementById('manage-room-name-input');
+  const newName = nameInput ? nameInput.value.trim() : '';
+  if (!newName) { showToast('그룹 이름을 입력해 주세요!'); return; }
+  let finalAvatar = tempManageRoomAvatar || currentGroup.avatar || '🎯';
   if (tempManageRoomPhotoFile) {
-    const uploaded = await uploadOrCompressRoomPhoto(tempManageRoomPhotoFile);
-    if (uploaded) finalAvatar = uploaded;
+    if (typeof uploadOrCompressRoomPhoto === 'function') {
+      const uploaded = await uploadOrCompressRoomPhoto(tempManageRoomPhotoFile);
+      if (uploaded) finalAvatar = uploaded;
+    } else {
+      finalAvatar = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const max = 240;
+            const scale = Math.min(1, max / Math.max(img.width, img.height));
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.8));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(tempManageRoomPhotoFile);
+      });
+    }
   }
   currentGroup.name = newName;
   currentGroup.avatar = finalAvatar;
   localStorage.setItem('y40_group_name', newName);
   localStorage.setItem('y40_group_avatar', finalAvatar);
   saveRoomAvatarToMap(currentGroup.code, finalAvatar);
-  upsertSavedRoom({ code: currentGroup.code, name: newName, avatar: finalAvatar, id: currentGroup.id });
-  if (sb && currentGroup.id) {
-    await sb.from('groups').update({ name: newName, avatar_url: finalAvatar }).eq('id', currentGroup.id);
+  upsertSavedRoom({
+    code: currentGroup.code,
+    name: newName,
+    avatar: finalAvatar,
+    id: currentGroup.id,
+    routineMode: currentGroup.routineMode,
+    hostNickname: currentGroup.hostNickname,
+    fixedRoutines: currentGroup.fixedRoutines
+  });
+  if (typeof sb !== 'undefined' && sb && currentGroup.id) {
+    const { error } = await sb.from('groups').update({ name: newName, avatar_url: finalAvatar }).eq('id', currentGroup.id);
+    if (error) {
+      await sb.from('groups').update({ name: newName }).eq('id', currentGroup.id);
+    }
   }
   applyLobbyOrRoomView();
+  if (typeof updateHeaderUI === 'function') updateHeaderUI();
+  if (typeof renderSavedRoomsLobby === 'function') renderSavedRoomsLobby();
   closeRoomManageModal();
-  showToast('✅ 그룹 방 정보가 저장되었습니다.');
+  showToast('✅ 그룹 이름과 사진이 수정되었습니다.');
 }
 
 function switchReportGrassTab(mode) {
