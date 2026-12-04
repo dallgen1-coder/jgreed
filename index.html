@@ -183,8 +183,8 @@
               </div>
               <div class="flex items-center gap-1.5">
                 <button id="sound-toggle-btn" onclick="toggleSoundSetting()" class="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs flex items-center justify-center transition active:scale-90" title="효과음 켜짐">🔔</button>
-                <button onclick="openRestCouponModal()" class="flex items-center gap-1 bg-white hover:bg-teal-50 text-[#0F3D38] font-extrabold text-[11px] px-2.5 py-1 rounded-full transition active:scale-95 shadow-2xs">
-                  <span>🎫 쿠폰 <span class="text-[#059669] tabular-nums" id="coupon-count-text">2</span>장</span>
+                <button onclick="openRestCouponModal()" class="flex items-center gap-1 bg-white hover:bg-teal-50 text-[#0F3D38] font-extrabold text-[11px] px-2.5 py-1 rounded-full transition active:scale-95 shadow-2xs" title="매주 월요일 00:00 (KST) 주간 한도로 초기화됩니다">
+                  <span>🎫 주간 쿠폰 <span class="text-[#059669] tabular-nums" id="coupon-count-text">2</span>장</span>
                 </button>
               </div>
             </div>
@@ -602,12 +602,12 @@
             </div>
             <div class="py-2.5 flex items-center justify-between gap-2">
               <div>
-                <p class="font-extrabold text-[#0F3D38]">🎫 월간 쉬는 날 보호 쿠폰</p>
-                <p class="text-[11px] text-[#94908A]">연속 달성일(Streak) 방어권</p>
+                <p class="font-extrabold text-[#0F3D38]">🎫 주간 쉬는 날 보호 쿠폰</p>
+                <p class="text-[11px] text-[#94908A]">매주 월요일 00:00 (KST) 자동 리셋</p>
               </div>
               <div class="text-right shrink-0">
-                <span class="text-[11px] text-[#94908A] mr-1.5">기본 2장</span>
-                <span class="font-extrabold text-[#0F3D38] bg-[#E2F4F0] px-2 py-0.5 rounded-full">+3장 즉시 지급</span>
+                <span class="text-[11px] text-[#94908A] mr-1.5">주간 설정</span>
+                <span class="font-extrabold text-[#0F3D38] bg-[#E2F4F0] px-2 py-0.5 rounded-full">방장 주 0~7회 지정</span>
               </div>
             </div>
           </div>
@@ -936,10 +936,38 @@
         </button>
       </div>
     </div>
+
+    <!-- 루틴 삭제 확인 팝업 (붉은색 경고 테마) -->
+    <div id="delete-routine-confirm-modal" onclick="if(event.target===this) closeDeleteRoutineConfirmModal()" class="hidden absolute inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-5">
+      <div class="bg-white rounded-3xl w-full max-w-[360px] p-5 shadow-2xl animate-pop space-y-4 border-2 border-rose-200 text-center overflow-hidden">
+        <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-200 shadow-2xs">
+          <i data-lucide="trash-2" class="w-6 h-6"></i>
+        </div>
+        <div class="space-y-1.5">
+          <span class="text-[10px] font-extrabold bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full">⚠️ 루틴 삭제 확인</span>
+          <h3 class="text-base font-extrabold text-rose-700 pt-1">정말 이 루틴을 삭제하시겠습니까?</h3>
+          <p id="delete-routine-target-name" class="text-xs font-extrabold text-[#0F3D38] bg-rose-50/70 border border-rose-100 rounded-xl px-3 py-1.5 truncate">
+            선택된 루틴
+          </p>
+          <p class="text-[11px] text-[#5F5C58] leading-relaxed">
+            삭제된 루틴은 복구할 수 없으며,<br/>오늘의 달성률 계산에서도 즉시 제외됩니다.
+          </p>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="button" onclick="closeDeleteRoutineConfirmModal()" class="py-2.5 bg-[#E2F4F0] hover:bg-neutral-200 text-[#0F3D38] font-extrabold text-xs rounded-xl transition active:scale-95">
+            취소
+          </button>
+          <button type="button" onclick="confirmDeleteRoutineAction()" class="py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs rounded-xl shadow-sm transition active:scale-95">
+            삭제하기
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div id="coupon-modal" class="hidden absolute inset-0 bg-black/50 backdrop-blur-xs z-30 flex items-center justify-center p-5">
       <div class="bg-white rounded-3xl w-full p-5 shadow-xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">🎫 쉬는 날 쿠폰 (하루 전체 휴식)</span>
+          <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">🎫 주간 쉬는 날 쿠폰 (하루 전체 휴식)</span>
           <button onclick="closeRestCouponModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <div class="space-y-1.5">
@@ -948,9 +976,15 @@
             쿠폰 <b>1장</b>을 사용하면 오늘의 모든 루틴이 <b>🌴 하루 전체 휴식 완료(100%)</b>로 처리되며, 연속 달성 기록과 팀원 달성률도 안전하게 보호됩니다.
           </p>
         </div>
-        <div class="bg-[#F2FBF9] border border-black/[0.06] rounded-2xl p-3 flex items-center justify-between text-xs">
-          <span class="font-bold text-[#5F5C58]">현재 보유 쿠폰</span>
-          <span class="font-extrabold text-[#0F3D38] tabular-nums"><span id="modal-coupon-remain" class="text-[#10B981]">2</span>장 → 사용 후 <span id="modal-coupon-after">1</span>장</span>
+        <div class="bg-[#F2FBF9] border border-black/[0.06] rounded-2xl p-3 space-y-1.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-[#5F5C58]">이번 주 잔여 쿠폰</span>
+            <span class="font-extrabold text-[#0F3D38] tabular-nums"><span id="modal-coupon-remain" class="text-[#10B981]">2</span>장 → 사용 후 <span id="modal-coupon-after">1</span>장</span>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-[#5F5C58] pt-1 border-t border-black/[0.05]">
+            <span id="modal-coupon-limit-info">주간 한도 2장 · 이번 주 0회 사용</span>
+            <span class="font-bold text-[#0F3D38]">매주 월요일 00:00 (KST) 리셋</span>
+          </div>
         </div>
         <div class="grid grid-cols-2 gap-2 pt-1">
           <button type="button" onclick="closeRestCouponModal()" class="py-2.5 bg-[#E2F4F0] hover:bg-neutral-200 text-[#5F5C58] font-bold text-xs rounded-xl transition">
@@ -1090,7 +1124,7 @@
       </div>
     </div>
     <div id="create-room-mode-modal" class="hidden absolute inset-0 bg-black/55 backdrop-blur-xs z-40 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-3.5 border border-black/[0.06] max-h-[88vh] overflow-y-auto no-scrollbar">
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">✨ 새 그룹 방 만들기</span>
           <button onclick="closeCreateRoomModeModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -1113,6 +1147,24 @@
               <button type="button" onclick="document.getElementById('new-room-photo-input').click()" class="text-[10px] font-extrabold text-[#10B981] ml-1">📷 사진</button>
             </div>
           </div>
+        </div>
+        <div class="bg-[#F2FBF9] border border-black/[0.08] rounded-2xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="new-room-weekly-coupon-select" class="text-xs font-extrabold text-[#0F3D38]">🎫 주간 쉬는 날 쿠폰 한도 (방장 설정)</label>
+            <select id="new-room-weekly-coupon-select" class="bg-white border border-black/[0.12] rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]">
+              <option value="0">주 0회 (휴식 없음)</option>
+              <option value="1">주 1회</option>
+              <option value="2" selected>주 2회 (기본)</option>
+              <option value="3">주 3회</option>
+              <option value="4">주 4회</option>
+              <option value="5">주 5회</option>
+              <option value="6">주 6회</option>
+              <option value="7">주 7회</option>
+            </select>
+          </div>
+          <p class="text-[10px] text-[#5F5C58] leading-snug">
+            매주 <b>월요일 00:00 (KST)</b> 기준으로 사용 횟수가 자동 리셋되며, 미사용 쿠폰은 이월되지 않습니다.
+          </p>
         </div>
         <div class="space-y-2">
           <p class="text-[11px] font-bold text-[#5F5C58]">방의 루틴 운영 방식을 선택하세요</p>
@@ -1137,7 +1189,7 @@
       </div>
     </div>
     <div id="room-manage-modal" class="hidden absolute inset-0 bg-black/55 backdrop-blur-xs z-40 flex items-center justify-center p-5">
-      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] max-h-[82vh] flex flex-col overflow-hidden">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-3.5 border border-black/[0.06] max-h-[85vh] flex flex-col overflow-hidden">
         <div class="flex items-center justify-between shrink-0">
           <div class="flex items-center gap-1.5">
             <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">⚙️ 그룹 방 관리</span>
@@ -1168,6 +1220,24 @@
                 </div>
               </div>
             </div>
+          </div>
+          <div id="manage-room-coupon-row" class="bg-white border border-black/[0.08] rounded-xl px-3 py-2 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <label for="manage-room-weekly-coupon-select" class="text-[11px] font-extrabold text-[#0F3D38]">🎫 주간 쉬는 날 쿠폰 한도</label>
+              <select id="manage-room-weekly-coupon-select" class="bg-[#F2FBF9] border border-black/[0.12] rounded-lg px-2 py-1 text-xs font-extrabold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]">
+                <option value="0">주 0회</option>
+                <option value="1">주 1회</option>
+                <option value="2">주 2회</option>
+                <option value="3">주 3회</option>
+                <option value="4">주 4회</option>
+                <option value="5">주 5회</option>
+                <option value="6">주 6회</option>
+                <option value="7">주 7회</option>
+              </select>
+            </div>
+            <p id="manage-room-coupon-hint" class="text-[10px] text-[#5F5C58]">
+              매주 월요일 00:00 (KST) 자동 리셋 · 잔여 쿠폰 = 설정 한도 - 이번 주 사용 횟수
+            </p>
           </div>
           <div id="manage-room-name-edit-row" class="flex gap-1.5">
             <input id="manage-room-name-input" type="text" maxlength="24" placeholder="그룹 방 이름" class="flex-1 min-w-0 bg-white border border-black/[0.08] rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#0F3D38] focus:outline-none focus:border-[#0F3D38]" />
@@ -1214,11 +1284,11 @@
     </div>
     <div id="toast-container" class="pointer-events-none absolute top-16 inset-x-4 z-40 flex flex-col items-center gap-2"></div>
   </div>
-  <script src="js/config.js?v=13"></script>
-  <script src="js/auth.js?v=13"></script>
-  <script src="js/room.js?v=13"></script>
-  <script src="js/routine.js?v=13"></script>
-  <script src="js/social.js?v=13"></script>
-  <script src="js/report.js?v=13"></script>
+  <script src="js/config.js?v=14"></script>
+  <script src="js/auth.js?v=14"></script>
+  <script src="js/room.js?v=14"></script>
+  <script src="js/routine.js?v=14"></script>
+  <script src="js/social.js?v=14"></script>
+  <script src="js/report.js?v=14"></script>
 </body>
 </html>
