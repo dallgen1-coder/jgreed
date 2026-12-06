@@ -74,7 +74,6 @@ function init24HourTimeSelects() {
   eH.innerHTML = `<option value="">--</option>` + hourOpts;
   eM.innerHTML = `<option value="">--</option>` + minOpts;
 
-  // 시작 시 변경 시 종료 시가 설정되어 있을 때 자연스럽게 보정
   sH.addEventListener('change', () => {
     if (eH.value !== '' && eM.value === '') eM.value = sM.value;
   });
@@ -343,27 +342,40 @@ function toLocalDateStr(isoOrDateStr) {
   return `${y}-${m}-${d}`;
 }
 
-function getEffectiveMemberTodayProgress(m, myCurPct) {
+function getMemberTodayState(m, myCurPct) {
   const isMe = (m.id && m.id === currentMember.id) || (m.nickname && m.nickname === currentMember.nickname);
-  if (isMe) return Math.min(100, Math.max(0, Number(myCurPct) || 0));
+  if (isMe) {
+    const { pct, done, total } = calcMyProgress();
+    const bioPrefix = currentMember.bio ? `💬 ${currentMember.bio} · ` : '';
+    return {
+      progress: Math.min(100, Math.max(0, Number(myCurPct ?? pct) || 0)),
+      statusText: `${bioPrefix}${done}/${total} 루틴 완료`
+    };
+  }
 
   const today = getTodayStr();
   const rawDate = m.updated_date || m.updated_at;
-  if (rawDate) {
-    const updatedStr = toLocalDateStr(rawDate);
-    if (updatedStr && updatedStr !== today) {
-      return 0;
-    }
+  const isStaleDay = rawDate ? (toLocalDateStr(rawDate) !== today) : false;
+
+  if (isStaleDay) {
+    const cleanStatus = String(m.status_text || '').replace(/(\d+)\s*\/\s*(\d+)/, '0/$2');
+    return {
+      progress: 0,
+      statusText: cleanStatus || '0/0 루틴 완료'
+    };
   }
 
-  // 1) 실시간 broadcast 캐시(routines_snapshot)가 있으면 최우선으로 계산
   const cachedSnap = (window.memberRoutinesCache && window.memberRoutinesCache[m.nickname]) || m.routines_snapshot;
   if (Array.isArray(cachedSnap) && cachedSnap.length > 0) {
     const doneCnt = cachedSnap.filter(r => Boolean(r.completed)).length;
-    return Math.round((doneCnt / cachedSnap.length) * 100);
+    const pct = Math.round((doneCnt / cachedSnap.length) * 100);
+    const bioPart = String(m.status_text || '').includes('·') ? String(m.status_text).split('·')[0].trim() + ' · ' : '';
+    return {
+      progress: pct,
+      statusText: `${bioPart}${doneCnt}/${cachedSnap.length} 루틴 완료`
+    };
   }
 
-  // 2) DB progress / completed_count / status_text("4/5 루틴 완료") 기반 계산
   const numProg = Number(m.progress);
   const match = String(m.status_text || '').match(/(\d+)\s*\/\s*(\d+)/);
   let parsedPct = 0;
@@ -375,8 +387,15 @@ function getEffectiveMemberTodayProgress(m, myCurPct) {
     if (total > 0) parsedPct = Math.round((done / total) * 100);
   }
 
-  const bestPct = Math.max(Number.isFinite(numProg) ? numProg : 0, parsedPct);
-  return Math.min(100, Math.max(0, bestPct));
+  const bestPct = Math.min(100, Math.max(0, Math.max(Number.isFinite(numProg) ? numProg : 0, parsedPct)));
+  return {
+    progress: bestPct,
+    statusText: m.status_text || ''
+  };
+}
+
+function getEffectiveMemberTodayProgress(m, myCurPct) {
+  return getMemberTodayState(m, myCurPct).progress;
 }
 
 function calcMyProgress() {
@@ -389,10 +408,14 @@ function calcMyProgress() {
 
 function calcGroupAverageStats(myCurPct) {
   const effectiveMembers = membersList.length > 0
-    ? membersList.map(m => ({
-        ...m,
-        progress: getEffectiveMemberTodayProgress(m, myCurPct)
-      }))
+    ? membersList.map(m => {
+        const state = getMemberTodayState(m, myCurPct);
+        return {
+          ...m,
+          progress: state.progress,
+          status_text: state.statusText
+        };
+      })
     : [{ nickname: currentMember.nickname || '나', progress: myCurPct }];
 
   const memberCount = effectiveMembers.length;
@@ -615,10 +638,14 @@ function renderGroupMembers() {
   }
   container.innerHTML = '';
   const { pct: myCurPct, done: myCurDone, total: myCurTotal } = calcMyProgress();
-  const syncedMembers = membersList.map(m => ({
-    ...m,
-    progress: getEffectiveMemberTodayProgress(m, myCurPct)
-  }));
+  const syncedMembers = membersList.map(m => {
+    const state = getMemberTodayState(m, myCurPct);
+    return {
+      ...m,
+      progress: state.progress,
+      status_text: state.statusText
+    };
+  });
   const finishersCount = syncedMembers.filter(m => m.progress >= 100).length;
   const avgPct = syncedMembers.length === 0
     ? 0
