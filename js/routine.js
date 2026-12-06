@@ -329,13 +329,58 @@ async function deleteCustomRoutine(id, fallbackIndex = -1) {
 }
 
 // ================= 3. 루틴 & 멤버 렌더링 =================
+function toLocalDateStr(isoOrDateStr) {
+  if (!isoOrDateStr) return '';
+  const str = String(isoOrDateStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return str.slice(0, 10);
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  const d = String(parsed.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function getEffectiveMemberTodayProgress(m, myCurPct) {
   const isMe = m.id === currentMember.id || m.nickname === currentMember.nickname;
   if (isMe) return myCurPct;
+
+  // 1) 실시간 broadcast 캐시(routines_snapshot)가 있으면 최우선으로 계산
+  const cachedSnap = (window.memberRoutinesCache && window.memberRoutinesCache[m.nickname]) || m.routines_snapshot;
+  if (Array.isArray(cachedSnap) && cachedSnap.length > 0) {
+    const doneCnt = cachedSnap.filter(r => Boolean(r.completed)).length;
+    return Math.round((doneCnt / cachedSnap.length) * 100);
+  }
+
+  // 2) DB progress / completed_count / status_text("4/5 루틴 완료") 기반 계산
+  const numProg = Number(m.progress);
+  const match = String(m.status_text || '').match(/(\d+)\s*\/\s*(\d+)/);
+  let parsedPct = 0;
+  if (Number(m.total_count) > 0) {
+    parsedPct = Math.round(((Number(m.completed_count) || 0) / Number(m.total_count)) * 100);
+  } else if (match) {
+    const done = Number(match[1]);
+    const total = Number(match[2]);
+    if (total > 0) parsedPct = Math.round((done / total) * 100);
+  }
+
+  const bestPct = Math.max(Number.isFinite(numProg) ? numProg : 0, parsedPct);
+
+  // 3) 날짜가 명시적으로 과거(어제 이전)이고 오늘 갱신 흔적이 없을 때만 0 처리
   const today = getTodayStr();
-  const updatedStr = m.updated_date || (m.updated_at ? String(m.updated_at).slice(0, 10) : today);
-  if (updatedStr !== today) return 0;
-  return Number(m.progress) || 0;
+  const rawDate = m.updated_date || m.updated_at;
+  if (rawDate) {
+    const updatedStr = toLocalDateStr(rawDate);
+    if (updatedStr && updatedStr < today && bestPct === 0) return 0;
+    // 어제 기록이 그대로 남아있는 경우(단, 방금 갱신된 경우는 제외)
+    if (updatedStr && updatedStr < today) {
+      // 18시간 이상 경과한 이전 날짜 데이터만 0으로 초기화
+      const ts = new Date(rawDate).getTime();
+      if (!Number.isNaN(ts) && (Date.now() - ts) > 18 * 3600 * 1000) return 0;
+    }
+  }
+
+  return Math.min(100, Math.max(0, bestPct));
 }
 
 function calcMyProgress() {

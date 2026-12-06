@@ -201,10 +201,25 @@
         })
         .on('broadcast', { event: 'member_routines_sync' }, ({ payload }) => {
           if (!payload || !payload.nickname) return;
+          const snap = Array.isArray(payload.routines) ? payload.routines : [];
           if (!window.memberRoutinesCache) window.memberRoutinesCache = {};
-          window.memberRoutinesCache[payload.nickname] = Array.isArray(payload.routines) ? payload.routines : [];
+          window.memberRoutinesCache[payload.nickname] = snap;
           const m = membersList.find(item => item.nickname === payload.nickname);
-          if (m) m.routines_snapshot = window.memberRoutinesCache[payload.nickname];
+          if (m) {
+            m.routines_snapshot = snap;
+            const total = snap.length;
+            const done = snap.filter(r => Boolean(r.completed)).length;
+            const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+            m.progress = pct;
+            m.completed_count = done;
+            m.total_count = total;
+            m.updated_at = payload.updatedAt || new Date().toISOString();
+            const bioPart = String(m.status_text || '').includes('·')
+              ? String(m.status_text).split('·')[0].trim() + ' · '
+              : '';
+            m.status_text = `${bioPart}${done}/${total} 루틴 완료`;
+          }
+          renderGroupMembers();
           if (selectedPeerMember && selectedPeerMember.nickname === payload.nickname && typeof renderPeerRoutineDetails === 'function') {
             renderPeerRoutineDetails(selectedPeerMember);
           }
@@ -224,6 +239,13 @@
             } catch (e) {}
           }
         });
+      if (window.groupSyncIntervalId) clearInterval(window.groupSyncIntervalId);
+      window.groupSyncIntervalId = setInterval(() => {
+        if (!isInLobbyHome && currentGroup.id && !document.hidden) {
+          fetchGroupMembers();
+          fetchGroupFeeds();
+        }
+      }, 5000);
       return true;
     }
 
@@ -281,6 +303,19 @@
 
       broadcastMyRoutineSnapshot(routineSnapshot);
 
+      if (!currentMember.id && currentMember.nickname) {
+        const { data: existingMember } = await sb
+          .from('group_members')
+          .select('id')
+          .eq('group_id', currentGroup.id)
+          .eq('nickname', currentMember.nickname)
+          .maybeSingle();
+        if (existingMember?.id) {
+          currentMember.id = existingMember.id;
+          localStorage.setItem('y40_member_id', existingMember.id);
+        }
+      }
+
       if (currentMember.id) {
         let { data, error } = await sb.from('group_members').update({
           group_id: currentGroup.id,
@@ -296,16 +331,20 @@
 
         if (error) {
           const fallback = await sb.from('group_members').update({
-            group_id: currentGroup.id,
             nickname: currentMember.nickname,
             avatar: encodedAvatar,
             progress: pct,
-            completed_count: done,
-            total_count: total,
             status_text: statusText,
             updated_at: new Date().toISOString()
           }).eq('id', currentMember.id).select().maybeSingle();
           data = fallback.data;
+          if (fallback.error) {
+            const minimal = await sb.from('group_members').update({
+              progress: pct,
+              status_text: statusText
+            }).eq('id', currentMember.id).select().maybeSingle();
+            data = minimal.data;
+          }
         }
         if (data) return;
       }
