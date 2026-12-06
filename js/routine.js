@@ -329,6 +329,8 @@ async function deleteCustomRoutine(id, fallbackIndex = -1) {
 }
 
 // ================= 3. 루틴 & 멤버 렌더링 =================
+window.memberRoutinesCache = window.memberRoutinesCache || {};
+
 function toLocalDateStr(isoOrDateStr) {
   if (!isoOrDateStr) return '';
   const str = String(isoOrDateStr).trim();
@@ -342,8 +344,17 @@ function toLocalDateStr(isoOrDateStr) {
 }
 
 function getEffectiveMemberTodayProgress(m, myCurPct) {
-  const isMe = m.id === currentMember.id || m.nickname === currentMember.nickname;
-  if (isMe) return myCurPct;
+  const isMe = (m.id && m.id === currentMember.id) || (m.nickname && m.nickname === currentMember.nickname);
+  if (isMe) return Math.min(100, Math.max(0, Number(myCurPct) || 0));
+
+  const today = getTodayStr();
+  const rawDate = m.updated_date || m.updated_at;
+  if (rawDate) {
+    const updatedStr = toLocalDateStr(rawDate);
+    if (updatedStr && updatedStr !== today) {
+      return 0;
+    }
+  }
 
   // 1) 실시간 broadcast 캐시(routines_snapshot)가 있으면 최우선으로 계산
   const cachedSnap = (window.memberRoutinesCache && window.memberRoutinesCache[m.nickname]) || m.routines_snapshot;
@@ -365,21 +376,6 @@ function getEffectiveMemberTodayProgress(m, myCurPct) {
   }
 
   const bestPct = Math.max(Number.isFinite(numProg) ? numProg : 0, parsedPct);
-
-  // 3) 날짜가 명시적으로 과거(어제 이전)이고 오늘 갱신 흔적이 없을 때만 0 처리
-  const today = getTodayStr();
-  const rawDate = m.updated_date || m.updated_at;
-  if (rawDate) {
-    const updatedStr = toLocalDateStr(rawDate);
-    if (updatedStr && updatedStr < today && bestPct === 0) return 0;
-    // 어제 기록이 그대로 남아있는 경우(단, 방금 갱신된 경우는 제외)
-    if (updatedStr && updatedStr < today) {
-      // 18시간 이상 경과한 이전 날짜 데이터만 0으로 초기화
-      const ts = new Date(rawDate).getTime();
-      if (!Number.isNaN(ts) && (Date.now() - ts) > 18 * 3600 * 1000) return 0;
-    }
-  }
-
   return Math.min(100, Math.max(0, bestPct));
 }
 
@@ -389,6 +385,23 @@ function calcMyProgress() {
   const done = activeList.filter(r => r.completed).length;
   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
   return { pct, done, total };
+}
+
+function calcGroupAverageStats(myCurPct) {
+  const effectiveMembers = membersList.length > 0
+    ? membersList.map(m => ({
+        ...m,
+        progress: getEffectiveMemberTodayProgress(m, myCurPct)
+      }))
+    : [{ nickname: currentMember.nickname || '나', progress: myCurPct }];
+
+  const memberCount = effectiveMembers.length;
+  const finishers = effectiveMembers.filter(m => (Number(m.progress) || 0) >= 100).length;
+  const groupAvgPct = memberCount === 0
+    ? myCurPct
+    : Math.round(effectiveMembers.reduce((acc, m) => acc + (Number(m.progress) || 0), 0) / memberCount);
+
+  return { effectiveMembers, memberCount, finishers, groupAvgPct };
 }
 
 function updateGroupSplitDashboard(myPct, myDone, myTotal) {
@@ -402,14 +415,9 @@ function updateGroupSplitDashboard(myPct, myDone, myTotal) {
     splitMyStatus.textContent = myTotal === 0 ? '루틴 없음' : myPct === 100 ? '🎯 100% 완주' : myPct > 0 ? '실천 중' : '시작 전';
   }
   if (splitMyBar) splitMyBar.style.width = `${myPct}%`;
-  const effectiveMembers = membersList.length > 0
-    ? membersList.map(m => ({ ...m, progress: getEffectiveMemberTodayProgress(m, myPct) }))
-    : [{ nickname: currentMember.nickname || '나', progress: myPct }];
-  const memberCount = effectiveMembers.length;
-  const finishers = effectiveMembers.filter(m => (Number(m.progress) || 0) >= 100).length;
-  const groupAvgPct = memberCount === 0
-    ? myPct
-    : Math.round(effectiveMembers.reduce((acc, m) => acc + (Number(m.progress) || 0), 0) / memberCount);
+
+  const { memberCount, finishers, groupAvgPct } = calcGroupAverageStats(myPct);
+
   const splitGroupFinishers = document.getElementById('split-group-finishers');
   const splitGroupPct = document.getElementById('split-group-pct');
   const splitGroupStatus = document.getElementById('split-group-status');
@@ -454,14 +462,7 @@ function recordTodayProgressSnapshot() {
   localStorage.setItem('y40_daily_history', JSON.stringify(dailyHistory));
   if (!isInLobbyHome && currentGroup.code) {
     const { pct: myActivePct } = calcMyProgress();
-    const effectiveMembers = membersList.length > 0
-      ? membersList.map(m => (m.id === currentMember.id || m.nickname === currentMember.nickname) ? { ...m, progress: myActivePct } : m)
-      : [{ nickname: currentMember.nickname || '나', progress: myActivePct }];
-    const memberCount = effectiveMembers.length;
-    const finishers = effectiveMembers.filter(m => (Number(m.progress) || 0) >= 100).length;
-    const groupAvgPct = memberCount === 0
-      ? myActivePct
-      : Math.round(effectiveMembers.reduce((acc, m) => acc + (Number(m.progress) || 0), 0) / memberCount);
+    const { memberCount, finishers, groupAvgPct } = calcGroupAverageStats(myActivePct);
     groupDailyHistory[today] = {
       pct: groupAvgPct,
       finishers,
