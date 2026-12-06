@@ -353,18 +353,7 @@ function getMemberTodayState(m, myCurPct) {
     };
   }
 
-  const today = getTodayStr();
-  const rawDate = m.updated_date || m.updated_at;
-  const isStaleDay = rawDate ? (toLocalDateStr(rawDate) !== today) : false;
-
-  if (isStaleDay) {
-    const cleanStatus = String(m.status_text || '').replace(/(\d+)\s*\/\s*(\d+)/, '0/$2');
-    return {
-      progress: 0,
-      statusText: cleanStatus || '0/0 루틴 완료'
-    };
-  }
-
+  // 1. 실시간 브로드캐스트 또는 DB 스냅샷이 있는 경우 최우선 계산
   const cachedSnap = (window.memberRoutinesCache && window.memberRoutinesCache[m.nickname]) || m.routines_snapshot;
   if (Array.isArray(cachedSnap) && cachedSnap.length > 0) {
     const doneCnt = cachedSnap.filter(r => Boolean(r.completed)).length;
@@ -376,21 +365,24 @@ function getMemberTodayState(m, myCurPct) {
     };
   }
 
-  const numProg = Number(m.progress);
+  // 2. status_text("4/5 루틴 완료") 또는 completed_count/total_count에서 실제 달성률 계산
   const match = String(m.status_text || '').match(/(\d+)\s*\/\s*(\d+)/);
-  let parsedPct = 0;
+  let parsedPct = null;
   if (Number(m.total_count) > 0) {
     parsedPct = Math.round(((Number(m.completed_count) || 0) / Number(m.total_count)) * 100);
   } else if (match) {
     const done = Number(match[1]);
     const total = Number(match[2]);
-    if (total > 0) parsedPct = Math.round((done / total) * 100);
+    parsedPct = total > 0 ? Math.round((done / total) * 100) : 0;
   }
 
-  const bestPct = Math.min(100, Math.max(0, Math.max(Number.isFinite(numProg) ? numProg : 0, parsedPct)));
+  const numProg = Number(m.progress);
+  const validProg = Number.isFinite(numProg) ? numProg : 0;
+  const finalPct = parsedPct !== null ? Math.max(validProg, parsedPct) : validProg;
+
   return {
-    progress: bestPct,
-    statusText: m.status_text || ''
+    progress: Math.min(100, Math.max(0, finalPct)),
+    statusText: m.status_text || '0/0 루틴 완료'
   };
 }
 
