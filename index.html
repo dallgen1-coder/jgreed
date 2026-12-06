@@ -284,17 +284,23 @@
         </div>
         <div id="home-lobby-section" class="space-y-4">
           <div class="surface-card rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                   <h2 class="text-[14px] font-extrabold text-[#0F3D38] tracking-tight">📌 내가 참여 중인 그룹 방</h2>
                   <span id="saved-rooms-count-badge" class="text-[10px] font-extrabold bg-[#E2F4F0] text-[#0F3D38] px-2 py-0.5 rounded-full tabular-nums">0개</span>
                 </div>
-                <p class="text-[11px] text-[#94908A] mt-0.5">한 번 입장한 방은 자동 저장되며, 터치하면 즉시 재입장합니다</p>
+                <p class="text-[11px] text-[#94908A] mt-0.5 truncate">터치 시 즉시 입장 · 받은 초대는 초대함에서 바로 수락</p>
               </div>
-              <button onclick="openInviteJoinModal()" class="primary-dark-btn px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1 shrink-0">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i> 방 추가
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openReceivedRoomInvitesModal()" class="relative px-2.5 py-1.5 bg-white hover:bg-neutral-100 border border-black/[0.1] text-[#0F3D38] rounded-xl text-[11px] font-extrabold flex items-center gap-1 transition">
+                  <span>📩 초대함</span>
+                  <span id="lobby-room-invite-badge" class="hidden text-[9px] font-extrabold bg-rose-500 text-white px-1.5 py-0.2 rounded-full tabular-nums">0</span>
+                </button>
+                <button onclick="openInviteJoinModal()" class="primary-dark-btn px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> 방 추가
+                </button>
+              </div>
             </div>
             <div id="saved-rooms-list" class="space-y-2"></div>
             <div class="grid grid-cols-2 gap-2 pt-1">
@@ -318,11 +324,15 @@
                 <p class="text-[11px] text-[#94908A] mt-0.5">팀원 프로필 터치 시 상세 보기 · 친구 요청 · 1:1 메시지</p>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openReceivedRoomInvitesModal()" class="relative p-1.5 bg-white hover:bg-neutral-100 border border-black/[0.1] text-[#0F3D38] rounded-xl text-xs font-bold flex items-center justify-center transition" title="받은 그룹 초대함">
+                  <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+                  <span id="room-header-invite-dot" class="hidden absolute -top-0.5 -right-0.5 w-2 h-2 bg-rose-500 rounded-full border border-white"></span>
+                </button>
                 <button onclick="openRoomManageModal()" class="px-2.5 py-1.5 bg-white hover:bg-neutral-100 border border-black/[0.1] text-[#0F3D38] rounded-xl text-xs font-bold flex items-center gap-1 transition">
                   <i data-lucide="settings" class="w-3.5 h-3.5"></i> 방 관리
                 </button>
-                <button onclick="openInviteJoinModal()" class="px-2.5 py-1.5 bg-[#E2F4F0] hover:bg-neutral-200 text-[#0F3D38] rounded-xl text-xs font-bold flex items-center gap-1 transition">
-                  <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> 초대
+                <button onclick="openRoomInviteBottomSheet()" class="accent-btn px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 transition">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> 초대하기(+)
                 </button>
               </div>
             </div>
@@ -382,7 +392,7 @@
           <div id="market-plus-banner" class="bg-[#0F3D38] text-white rounded-2xl p-3 flex items-center justify-between gap-2">
             <div class="min-w-0">
               <p class="text-[11px] font-extrabold text-[#10B981]">✨ 영포티루틴 PLUS 혜택</p>
-              <p id="market-plus-banner-text" class="text-[11px] text-neutral-200 truncate mt-0.5">월 1,900원으로 모든 유료 프리미엄 루틴 무제한 잠금 해제!</p>
+              <p id="market-plus-banner-text" class="text-[11px] text-neutral-200 truncate mt-0.5">PLUS 구독 시(월 7,900원 · 6명 공동부담) 전문가 유료 루틴 30% 즉시 할인!</p>
             </div>
             <button id="market-plus-banner-btn" onclick="switchTab('plus')" class="accent-btn px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold shrink-0">
               자세히 보기
@@ -391,7 +401,7 @@
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
             <button onclick="filterMarket('all')" class="market-cat-btn px-3 py-1.5 rounded-full text-xs font-extrabold bg-[#0F3D38] text-white shrink-0 transition" data-cat="all">전체</button>
             <button onclick="filterMarket('free')" class="market-cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-[#5F5C58] border border-black/[0.08] shrink-0 transition" data-cat="free">🆓 무료 루틴</button>
-            <button onclick="filterMarket('paid')" class="market-cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-[#10B981] border border-[#10B981]/30 shrink-0 transition" data-cat="paid">👑 유료 · PLUS</button>
+            <button onclick="filterMarket('paid')" class="market-cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-[#10B981] border border-[#10B981]/30 shrink-0 transition" data-cat="paid">💎 전문가 유료 (500~1,900원)</button>
             <button onclick="filterMarket('univ')" class="market-cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-[#5F5C58] border border-black/[0.08] shrink-0 transition" data-cat="univ">대학생</button>
             <button onclick="filterMarket('exam')" class="market-cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-[#5F5C58] border border-black/[0.08] shrink-0 transition" data-cat="exam">수험생</button>
             <button onclick="filterMarket('worker')" class="market-cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-[#5F5C58] border border-black/[0.08] shrink-0 transition" data-cat="worker">직장인</button>
@@ -547,24 +557,25 @@
       <section id="tab-plus" class="hidden p-4 space-y-4">
         <div class="bg-[#0F3D38] rounded-3xl p-5 text-white shadow-md relative overflow-hidden space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-[10px] font-extrabold bg-[#10B981] text-white px-2.5 py-1 rounded-full">영포티루틴 PLUS</span>
+            <span class="text-[10px] font-extrabold bg-[#10B981] text-white px-2.5 py-1 rounded-full">영포티루틴 PLUS · 6인 그룹 패스</span>
             <span id="plus-status-pill" class="text-[11px] font-bold text-neutral-300 bg-white/10 px-2.5 py-1 rounded-full">현재: 무료 플랜</span>
           </div>
           <div>
-            <h2 class="text-lg font-extrabold tracking-tight leading-snug">커피 반 잔 가격으로<br/>루틴 제한을 모두 해제하세요</h2>
-            <p class="text-xs text-neutral-300 mt-1">계획 개수 제한 없이, 프리미엄 유료 루틴과 정예 그룹 방까지 한 번에!</p>
+            <h2 class="text-lg font-extrabold tracking-tight leading-snug">6명이 함께 내는 가격 월 7,900원<br/>1인당 월 1,317원으로 제한 해제!</h2>
+            <p class="text-xs text-neutral-300 mt-1">6명 팀원이 함께 나누어 내는 합리적인 그룹 멤버십으로 계획 무제한 & 전문가 루틴 할인까지 누리세요.</p>
           </div>
-          <div class="bg-white/[0.08] border border-white/[0.1] rounded-2xl p-3.5 flex items-baseline justify-between">
+          <div class="bg-white/[0.08] border border-white/[0.1] rounded-2xl p-3.5 flex items-center justify-between gap-2">
             <div>
-              <span class="text-[11px] text-neutral-300 block">개인 멤버십 구독료</span>
-              <span class="text-[10px] text-[#10B981] font-bold">언제든 원클릭 해지 가능</span>
+              <span class="text-[11px] text-neutral-300 block">6명 함께 내는 그룹 구독료</span>
+              <span class="text-[10px] text-[#10B981] font-bold">6인 분담 시 1인당 약 1,317원/월 · 언제든 해지</span>
             </div>
-            <div class="text-right">
-              <strong class="text-2xl font-extrabold text-white tabular-nums">월 1,900원</strong>
+            <div class="text-right shrink-0">
+              <strong class="text-2xl font-extrabold text-white tabular-nums">월 7,900원</strong>
+              <span class="block text-[10px] text-neutral-300">(6명 공동 구독 기준)</span>
             </div>
           </div>
           <button id="plus-subscribe-main-btn" onclick="activatePlusMembership()" class="accent-btn w-full py-3.5 font-extrabold text-xs rounded-2xl shadow-lg">
-            월 1,900원으로 영포티루틴 PLUS 시작하기 🚀
+            월 7,900원 (6명 함께 구독 · 1인 1,317원) 시작하기 🚀
           </button>
         </div>
         <div class="surface-card rounded-2xl p-4 space-y-3">
@@ -582,18 +593,18 @@
             </div>
             <div class="py-2.5 flex items-center justify-between gap-2">
               <div>
-                <p class="font-extrabold text-[#0F3D38]">👑 루틴 참고 · 마켓</p>
-                <p class="text-[11px] text-[#94908A]">전문가 · 합격생 유료 프리미엄 루틴</p>
+                <p class="font-extrabold text-[#0F3D38]">💎 전문가 유료 루틴 마켓</p>
+                <p class="text-[11px] text-[#94908A]">전문가 직접 책정(500~1,900원) 루틴 구매 시</p>
               </div>
               <div class="text-right shrink-0">
-                <span class="text-[11px] text-[#94908A] line-through mr-1.5">무료만</span>
-                <span class="font-extrabold text-[#10B981] bg-[#10B981]/10 px-2 py-0.5 rounded-full">전부 무제한</span>
+                <span class="text-[11px] text-[#94908A] mr-1.5">정가 구매</span>
+                <span class="font-extrabold text-[#10B981] bg-[#10B981]/10 px-2 py-0.5 rounded-full">PLUS 30% 할인</span>
               </div>
             </div>
             <div class="py-2.5 flex items-center justify-between gap-2">
               <div>
                 <p class="font-extrabold text-[#0F3D38]">👥 그룹 방 최대 정원</p>
-                <p class="text-[11px] text-[#94908A]">밀도 있는 상호 피드백 & 인증</p>
+                <p class="text-[11px] text-[#94908A]">6명이 함께 구독료 분담 & 상호 피드백</p>
               </div>
               <div class="text-right shrink-0">
                 <span class="text-[11px] text-[#94908A] line-through mr-1.5">최대 3명</span>
@@ -613,8 +624,8 @@
           </div>
         </div>
         <div class="bg-[#E2F4F0]/70 border border-black/[0.06] rounded-2xl p-3.5 text-[11px] text-[#5F5C58] leading-relaxed">
-          💡 <strong class="text-[#0F3D38]">왜 3명 → 6명 확장인가요?</strong><br/>
-          루틴 인증 피드가 너무 많으면 피로도가 높아지고 서로 알림을 놓치기 쉽습니다. 무료 <b>3명(핵심 트리오)</b>에서 PLUS <b>6명(최적 스터디 그룹)</b>으로 확장하면 방장이 한 번만 구독해도 초대받은 팀원 6명까지 함께 모여 서로의 인증을 꼼꼼히 챙길 수 있습니다.
+          💡 <strong class="text-[#0F3D38]">월 7,900원 = 6명이 함께 내는 가격!</strong><br/>
+          혼자 부담하는 요금이 아니라 스터디·루틴 그룹 <b>6명이 함께 나누어 내는 가격(1인당 월 약 1,317원)</b>입니다. 방장이 한 번만 구독해도 초대받은 팀원 6명까지 함께 모여 서로의 인증을 꼼꼼히 챙기고, 전문가 유료 루틴(500~1,900원)도 <b>30% 할인가</b>로 구매할 수 있습니다.
         </div>
       </section>
     </main>
@@ -699,6 +710,13 @@
             </button>
           </div>
           <div class="flex-1 overflow-y-auto no-scrollbar space-y-3 py-1">
+            <div id="friends-modal-room-invites-box" class="hidden bg-rose-500/[0.06] border border-rose-500/25 rounded-2xl p-2.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-extrabold text-[#0F3D38]">🎯 받은 실시간 현황 그룹 초대</span>
+                <span id="friends-modal-room-invites-count" class="text-[10px] font-extrabold bg-rose-500 text-white px-1.5 py-0.5 rounded-full tabular-nums">0</span>
+              </div>
+              <div id="friends-modal-room-invites-list" class="space-y-1.5"></div>
+            </div>
             <div id="incoming-friend-requests-box" class="hidden bg-[#10B981]/[0.07] border border-[#10B981]/25 rounded-2xl p-2.5 space-y-2">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-extrabold text-[#0F3D38]">📩 받은 친구 요청</span>
@@ -1099,18 +1117,19 @@
     <div id="plus-upsell-modal" class="hidden absolute inset-0 bg-black/55 backdrop-blur-xs z-40 flex items-center justify-center p-5">
       <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold bg-[#10B981] text-white px-2.5 py-1 rounded-full">👑 영포티루틴 PLUS 전용</span>
+          <span class="text-xs font-extrabold bg-[#10B981] text-white px-2.5 py-1 rounded-full">👑 영포티루틴 PLUS · 6인 패스</span>
           <button onclick="closePlusUpsellModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <div class="space-y-1.5">
           <h3 id="upsell-modal-title" class="text-base font-extrabold text-[#0F3D38]">PLUS 멤버십으로 제한 해제하기</h3>
           <p id="upsell-modal-desc" class="text-xs text-[#5F5C58] leading-relaxed">
-            월 1,900원 PLUS 구독 시 하루 계획 무제한 등록, 모든 유료 프리미엄 루틴 가져오기, 그룹 방 최대 6명 확장이 즉시 적용됩니다.
+            월 7,900원(6명이 함께 내는 가격 · 1인당 약 1,317원) PLUS 구독 시 하루 계획 무제한 등록, 전문가 유료 루틴 30% 할인, 그룹 방 최대 6명 확장이 즉시 적용됩니다.
           </p>
         </div>
         <div class="bg-[#F2FBF9] border border-black/[0.06] rounded-2xl p-3 space-y-1.5 text-[11px] text-[#0F3D38] font-bold">
+          <p>✅ 요금 안내: <span class="text-[#10B981]">월 7,900원 (6명 함께 내는 가격)</span></p>
           <p>✅ 루틴 계획 구성: 최대 5개 → <span class="text-[#10B981]">무제한</span></p>
-          <p>✅ 마켓 유료 루틴: <span class="text-[#10B981]">전부 무제한 가져오기</span></p>
+          <p>✅ 전문가 유료 루틴(500~1,900원): <span class="text-[#10B981]">30% 상시 할인</span></p>
           <p>✅ 그룹 방 정원: 최대 3명 → <span class="text-[#10B981]">최대 6명 확장</span></p>
         </div>
         <div class="grid grid-cols-2 gap-2">
@@ -1118,7 +1137,50 @@
             닫기
           </button>
           <button onclick="confirmUpsellUpgrade()" class="accent-btn py-2.5 font-extrabold text-xs rounded-xl">
-            월 1,900원 구독하기 🚀
+            월 7,900원 구독하기 🚀
+          </button>
+        </div>
+      </div>
+    </div>
+    <div id="expert-routine-purchase-modal" class="hidden absolute inset-0 bg-black/55 backdrop-blur-xs z-40 flex items-center justify-center p-5">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-4 border border-black/[0.06] overflow-hidden">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold bg-[#0F3D38] text-[#10B981] px-2.5 py-1 rounded-full">💎 전문가 루틴 개별 구매</span>
+          <button onclick="closeExpertRoutinePurchaseModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="space-y-1">
+          <h3 id="expert-buy-title" class="text-base font-extrabold text-[#0F3D38]">전문가 루틴 이름</h3>
+          <p id="expert-buy-creator" class="text-xs text-[#5F5C58]">전문가 크리에이터 · 전문가 직접 책정가</p>
+        </div>
+        <div class="bg-[#F2FBF9] border border-black/[0.06] rounded-2xl p-3.5 space-y-2 text-xs">
+          <div class="flex items-center justify-between text-[#5F5C58]">
+            <span>전문가 책정 정가</span>
+            <span id="expert-buy-original-price" class="font-bold tabular-nums">1,900원</span>
+          </div>
+          <div id="expert-buy-discount-row" class="hidden flex items-center justify-between text-[#10B981] font-extrabold">
+            <span>👑 PLUS 구독자 특별 할인</span>
+            <span id="expert-buy-discount-amount" class="tabular-nums">-570원 (PLUS 30%)</span>
+          </div>
+          <div class="border-t border-black/[0.08] pt-2 flex items-center justify-between text-sm font-extrabold text-[#0F3D38]">
+            <span>최종 결제 금액</span>
+            <span id="expert-buy-final-price" class="text-base text-[#10B981] tabular-nums">1,900원</span>
+          </div>
+        </div>
+        <div id="expert-buy-plus-upsell-box" class="bg-[#0F3D38] text-white rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[11px] font-extrabold text-[#10B981]">💡 PLUS 구독 시 30% 즉시 할인!</p>
+            <p class="text-[10px] text-neutral-200 mt-0.5">할인가 적용: <strong id="expert-buy-upsell-price-text" class="text-white">1,900원 → 1,330원</strong> (6인 패스 월 7,900원)</p>
+          </div>
+          <button onclick="closeExpertRoutinePurchaseModal(); switchTab('plus');" class="accent-btn px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold shrink-0">
+            혜택 보기
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="closeExpertRoutinePurchaseModal()" class="py-2.5 bg-[#E2F4F0] text-[#5F5C58] font-bold text-xs rounded-xl">
+            취소
+          </button>
+          <button id="expert-buy-confirm-btn" onclick="confirmExpertRoutinePurchase()" class="accent-btn py-2.5 font-extrabold text-xs rounded-xl">
+            결제하고 가져오기 🚀
           </button>
         </div>
       </div>
@@ -1282,6 +1344,56 @@
         </div>
       </div>
     </div>
+    <!-- 보내는 사람 입장: 실시간 현황 친구 다중 선택 초대 바텀 시트 -->
+    <div id="room-invite-bottom-sheet" onclick="if(event.target===this) closeRoomInviteBottomSheet()" class="hidden absolute inset-0 bg-black/50 backdrop-blur-xs z-40 flex items-end justify-center">
+      <div class="bg-white rounded-t-3xl w-full p-5 shadow-2xl animate-pop space-y-3.5 max-h-[84vh] flex flex-col border-t border-black/[0.08] overflow-hidden">
+        <div class="w-10 h-1 bg-neutral-300 rounded-full mx-auto -mt-1 shrink-0"></div>
+        <div class="flex items-center justify-between shrink-0 gap-2">
+          <div class="min-w-0">
+            <h3 class="text-sm font-extrabold text-[#0F3D38]">👥 실시간 현황 친구 초대</h3>
+            <p id="invite-sheet-capacity-info" class="text-[11px] text-[#5F5C58] mt-0.5 truncate">현재 인원 1/3명 · 여러 명을 선택해 한 번에 초대하세요</p>
+          </div>
+          <button onclick="closeRoomInviteBottomSheet()" class="p-1 text-[#94908A] hover:text-[#0F3D38] shrink-0"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="flex items-center justify-between gap-1.5 shrink-0">
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="setInviteSheetFilter('all', this)" class="invite-filter-btn px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-[#0F3D38] text-white transition">전체 친구</button>
+            <button type="button" onclick="setInviteSheetFilter('available', this)" class="invite-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E2F4F0] text-[#5F5C58] hover:text-[#0F3D38] transition">초대 가능만</button>
+          </div>
+          <button type="button" onclick="selectAllAvailableInviteFriends()" class="text-[11px] font-extrabold text-[#10B981] hover:underline px-1">가능 인원 전체선택</button>
+        </div>
+        <div id="invite-sheet-friends-list" class="flex-1 overflow-y-auto no-scrollbar space-y-2 py-1"></div>
+        <div class="space-y-2 pt-2 border-t border-black/[0.06] shrink-0">
+          <button id="send-batch-invite-btn" type="button" onclick="sendBatchRoomInvites()" disabled class="accent-btn disabled:opacity-40 w-full py-3 font-extrabold text-xs rounded-xl transition">
+            선택한 친구 초대 보내기 (0명)
+          </button>
+          <button type="button" onclick="copyInviteInfo()" class="w-full py-2.5 bg-[#E2F4F0] hover:bg-neutral-200 text-[#0F3D38] font-bold text-[11px] rounded-xl transition">
+            🔗 초대 링크 · 숫자 코드(<span id="invite-sheet-room-code" class="font-mono font-extrabold">000000</span>) 복사하기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 받는 사람 입장: 받은 실시간 현황 초대함 모달 -->
+    <div id="received-room-invites-modal" onclick="if(event.target===this) closeReceivedRoomInvitesModal()" class="hidden absolute inset-0 bg-black/50 backdrop-blur-xs z-40 flex items-center justify-center p-5">
+      <div class="bg-white rounded-3xl w-full p-5 shadow-2xl animate-pop space-y-3.5 max-h-[82vh] flex flex-col border border-black/[0.06] overflow-hidden">
+        <div class="flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-extrabold bg-[#0F3D38] text-white px-2.5 py-1 rounded-full">📩 받은 실시간 현황 초대함</span>
+            <span id="received-invites-modal-count" class="text-xs font-extrabold text-[#10B981] tabular-nums">0건</span>
+          </div>
+          <button onclick="closeReceivedRoomInvitesModal()" class="p-1 text-[#94908A] hover:text-[#0F3D38]"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <p class="text-[11px] text-[#5F5C58] leading-snug shrink-0">
+          초대는 발송 후 <b>24시간</b> 동안 유효하며, 거절 시 상대방에게 별도 알림이 전송되지 않습니다.
+        </p>
+        <div id="received-room-invites-list" class="flex-1 overflow-y-auto no-scrollbar space-y-2.5 py-1"></div>
+        <button type="button" onclick="closeReceivedRoomInvitesModal()" class="w-full py-2.5 bg-[#E2F4F0] hover:bg-neutral-200 text-[#0F3D38] font-extrabold text-xs rounded-xl shrink-0 transition">
+          닫기
+        </button>
+      </div>
+    </div>
+
     <div id="toast-container" class="pointer-events-none absolute top-16 inset-x-4 z-40 flex flex-col items-center gap-2"></div>
   </div>
   <script src="js/config.js?v=14"></script>
