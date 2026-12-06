@@ -55,8 +55,34 @@
       return `${d.getMonth() + 1}월 ${weekNum}주차`;
     }
 
-    // ================= PLUS 멤버십 상태 및 정책 헬퍼 =================
+    // ================= PLUS 멤버십 상태 및 정책 헬퍼 (월 7,900원 · 6명 함께 내는 그룹 패스) =================
+    const PLUS_MONTHLY_PRICE = 7900;
+    const PLUS_MARKET_DISCOUNT_RATE = 0.30; // PLUS 구독자 전문가 루틴 30% 상시 할인
     let isPlusMember = localStorage.getItem('y40_is_plus') === 'true';
+    let purchasedMarketIds = JSON.parse(localStorage.getItem('y40_purchased_market_ids') || '[]');
+
+    function isMarketItemPurchased(itemId) {
+      return purchasedMarketIds.includes(String(itemId));
+    }
+    function markMarketItemPurchased(itemId) {
+      const idStr = String(itemId);
+      if (!purchasedMarketIds.includes(idStr)) {
+        purchasedMarketIds.push(idStr);
+        localStorage.setItem('y40_purchased_market_ids', JSON.stringify(purchasedMarketIds));
+      }
+    }
+    function getMarketItemFinalPrice(item) {
+      const base = Number(item?.price) || 0;
+      if (!item?.isPaid || base <= 0) return { original: 0, final: 0, discounted: false, discountPct: 0 };
+      if (isPlusMember) {
+        const discountedPrice = Math.max(100, Math.round((base * (1 - PLUS_MARKET_DISCOUNT_RATE)) / 10) * 10);
+        return { original: base, final: discountedPrice, discounted: true, discountPct: Math.round(PLUS_MARKET_DISCOUNT_RATE * 100) };
+      }
+      return { original: base, final: base, discounted: false, discountPct: 0 };
+    }
+    function formatKrw(amount) {
+      return Number(amount || 0).toLocaleString('ko-KR') + '원';
+    }
     function getMaxRoutinesLimit() {
       return isPlusMember ? Infinity : 5;
     }
@@ -72,7 +98,7 @@
       if (isPlusMember) {
         if (badge) badge.classList.remove('hidden');
         if (statusPill) {
-          statusPill.textContent = '✨ PLUS 구독중 (무제한)';
+          statusPill.textContent = '✨ PLUS 구독중 (6인 패스)';
           statusPill.className = 'text-[11px] font-extrabold text-[#10B981] bg-[#10B981]/15 px-2.5 py-1 rounded-full';
         }
         if (mainBtn) {
@@ -80,7 +106,7 @@
           mainBtn.className = 'w-full py-3 bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs rounded-2xl transition';
           mainBtn.onclick = cancelPlusMembership;
         }
-        if (marketBannerText) marketBannerText.textContent = 'PLUS 회원 혜택 적용중 · 모든 무료/유료 루틴을 제한 없이 가져올 수 있습니다!';
+        if (marketBannerText) marketBannerText.textContent = '👑 PLUS 30% 회원 할인 자동 적용중 · 전문가 루틴을 할인가로 소장하세요!';
         if (marketBannerBtn) marketBannerBtn.classList.add('hidden');
       } else {
         if (badge) badge.classList.add('hidden');
@@ -89,11 +115,11 @@
           statusPill.className = 'text-[11px] font-bold text-neutral-300 bg-white/10 px-2.5 py-1 rounded-full';
         }
         if (mainBtn) {
-          mainBtn.textContent = '월 1,900원으로 영포티루틴 PLUS 시작하기 🚀';
+          mainBtn.textContent = '월 7,900원 (6명 함께 구독 · 1인 1,317원) 시작하기 🚀';
           mainBtn.className = 'accent-btn w-full py-3.5 font-extrabold text-xs rounded-2xl shadow-lg';
           mainBtn.onclick = activatePlusMembership;
         }
-        if (marketBannerText) marketBannerText.textContent = '월 1,900원으로 모든 유료 프리미엄 루틴 무제한 잠금 해제!';
+        if (marketBannerText) marketBannerText.textContent = 'PLUS 구독 시(월 7,900원 · 6명 공동부담) 전문가 유료 루틴 30% 즉시 할인!';
         if (marketBannerBtn) marketBannerBtn.classList.remove('hidden');
       }
       renderTodayRoutines();
@@ -106,7 +132,7 @@
       refreshRestCouponsState();
       saveAccountToLocalRegistry();
       updatePlusUI();
-      showToast('🎉 영포티루틴 PLUS(월 1,900원)가 활성화되었습니다! 계획 무제한 · 유료 루틴 · 방 정원 6명 확장!');
+      showToast('🎉 영포티루틴 PLUS(월 7,900원 · 6명 함께 쓰는 패스)가 활성화되었습니다! 루틴 무제한 · 전문가 마켓 30% 할인!');
     }
     function cancelPlusMembership() {
       isPlusMember = false;
@@ -624,6 +650,8 @@
         id: 'mk-prof',
         category: 'univ',
         isPaid: false,
+        price: 0,
+        creatorName: '김민형 교수',
         priceLabel: '무료',
         badge: '🆓 무료 · 교수 시그니처',
         title: '현직 교수 김민형 아침 연구 루틴',
@@ -643,6 +671,8 @@
         id: 'mk-worker-free',
         category: 'worker',
         isPaid: false,
+        price: 0,
+        creatorName: '영포티 에디터',
         priceLabel: '무료',
         badge: '🆓 무료 · 직장인 기본',
         title: '직장인 퇴근 후 1시간 자기계발 루틴',
@@ -657,8 +687,10 @@
         id: 'mk-cpa-paid',
         category: 'exam',
         isPaid: true,
-        priceLabel: 'PLUS 전용',
-        badge: '👑 유료 · 수석 합격생 비법',
+        price: 1900,
+        creatorName: '박세무 수석합격생',
+        priceLabel: '1,900원',
+        badge: '💎 전문가 루틴 · 수석 합격생 비법',
         title: '세무사·CPA 동차 합격생 14시간 순공 루틴',
         rate: '96%',
         preview: ['07:00 ~ 07:40 세법 조문 백지복습 40분', '13:30 ~ 15:00 재무회계 기출 타임어택', '21:30 ~ 22:30 오답노트 3회독 마감'],
@@ -672,8 +704,10 @@
         id: 'mk-exec-paid',
         category: 'worker',
         isPaid: true,
-        priceLabel: 'PLUS 전용',
-        badge: '👑 유료 · 상위 1% 미라클모닝',
+        price: 1200,
+        creatorName: '이준호 시니어 PM',
+        priceLabel: '1,200원',
+        badge: '💎 전문가 루틴 · 상위 1% 미라클모닝',
         title: '실리콘밸리 시니어 PM의 새벽 5시 몰입 루틴',
         rate: '93%',
         preview: ['05:15 ~ 05:35 냉수 샤워 & 10분 명상', '05:40 ~ 07:10 딥워크 핵심 기획 90분', '22:30 ~ 23:00 디지털 디톡스 취침 준비'],
@@ -687,8 +721,10 @@
         id: 'mk-univ-paid',
         category: 'univ',
         isPaid: true,
-        priceLabel: 'PLUS 전용',
-        badge: '👑 유료 · 전액장학생 풀패키지',
+        price: 500,
+        creatorName: '최유진 전액장학생',
+        priceLabel: '500원',
+        badge: '💎 전문가 루틴 · 전액장학생 풀패키지',
         title: '학점 4.5 + 영어 스피킹 동시 달성 루틴',
         rate: '92%',
         preview: ['08:30 ~ 08:55 원어민 쉐도잉 25분', '16:00 ~ 16:40 당일 전공 필기 당일 복습'],
@@ -722,4 +758,53 @@
         return `<img src="${escapeHtml(parsed.src)}" alt="프로필" class="${sizeClass} rounded-full object-cover border border-black/10 shrink-0" />`;
       }
       return `<span class="${sizeClass} rounded-full bg-[#E2F4F0] border border-black/[0.06] flex items-center justify-center shrink-0">${escapeHtml(parsed.emoji)}</span>`;
+    }
+
+
+    // ================= 실시간 그룹 방 초대 상태 & 예외 처리 설정 =================
+    const ROOM_INVITE_TTL_MS = 24 * 60 * 60 * 1000;      // 초대 유효시간: 24시간
+    const ROOM_INVITE_COOLDOWN_MS = 5 * 60 * 1000;     // 재전송 쿨타임: 5분 (도배 방지)
+
+    let receivedRoomInvites = JSON.parse(localStorage.getItem('y40_room_invites_in') || '[]');
+    let sentRoomInvites = JSON.parse(localStorage.getItem('y40_room_invites_out') || '[]');
+    let roomInviteCooldowns = JSON.parse(localStorage.getItem('y40_room_invite_cooldowns') || '{}');
+    let selectedInviteFriendNicks = new Set();
+
+    function isRoomInviteExpired(inv) {
+      if (!inv || !inv.expiresAt) return false;
+      return Date.now() > new Date(inv.expiresAt).getTime();
+    }
+
+    function getInviteCooldownRemainingMs(roomCode, targetNick) {
+      const key = `${roomCode}:${targetNick}`;
+      const lastSentAt = roomInviteCooldowns[key];
+      if (!lastSentAt) return 0;
+      const elapsed = Date.now() - Number(lastSentAt);
+      return Math.max(0, ROOM_INVITE_COOLDOWN_MS - elapsed);
+    }
+
+    function updateRoomInviteBadges() {
+      const validInCount = receivedRoomInvites.filter(inv => !isRoomInviteExpired(inv)).length;
+      const lobbyBadge = document.getElementById('lobby-room-invite-badge');
+      const roomDot = document.getElementById('room-header-invite-dot');
+      if (lobbyBadge) {
+        lobbyBadge.textContent = String(validInCount);
+        lobbyBadge.classList.toggle('hidden', validInCount === 0);
+      }
+      if (roomDot) {
+        roomDot.classList.toggle('hidden', validInCount === 0);
+      }
+      if (typeof updateFriendNotificationBadge === 'function') {
+        updateFriendNotificationBadge();
+      }
+    }
+
+    function saveRoomInvitesState() {
+      localStorage.setItem('y40_room_invites_in', JSON.stringify(receivedRoomInvites));
+      localStorage.setItem('y40_room_invites_out', JSON.stringify(sentRoomInvites));
+      localStorage.setItem('y40_room_invite_cooldowns', JSON.stringify(roomInviteCooldowns));
+      updateRoomInviteBadges();
+      if (typeof saveAccountToLocalRegistry === 'function') {
+        saveAccountToLocalRegistry();
+      }
     }

@@ -114,7 +114,7 @@ function openRoutineFormModal(editId = null) {
   if (!editId && rawSourceList.length >= maxLimit) {
     openPlusUpsellModal(
       '무료 플랜은 하루 최대 5개까지 등록할 수 있어요',
-      '영포티루틴 PLUS(월 1,900원)로 업그레이드하면 개수 제한 없이 무제한으로 루틴을 구성할 수 있습니다!'
+      '영포티루틴 PLUS(월 7,900원 · 6명이 함께 내면 1인 월 1,317원)로 업그레이드하면 개수 제한 없이 무제한으로 루틴을 구성할 수 있습니다!'
     );
     return;
   }
@@ -678,7 +678,7 @@ function renderGroupMembers() {
         <p class="text-[11px] font-extrabold text-[#10B981]">무료 방 정원(3명)이 모두 찼습니다</p>
         <p class="text-[10px] text-[#5F5C58]">PLUS 업그레이드 시 최대 6명까지 함께할 수 있어요!</p>
       </div>
-      <button onclick="openPlusUpsellModal('그룹 방 정원 3명 → 6명 확장', '월 1,900원 PLUS 멤버십으로 업그레이드하면 그룹 방 인원 제한이 6명으로 즉시 확장됩니다.')" class="accent-btn px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold shrink-0">6명 확장</button>
+      <button onclick="openPlusUpsellModal('그룹 방 정원 3명 → 6명 확장', '월 7,900원(6명 함께 내는 가격 · 1인당 월 1,317원) PLUS 멤버십으로 업그레이드하면 그룹 방 인원 제한이 6명으로 즉시 확장됩니다.')" class="accent-btn px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold shrink-0">6명 확장</button>
     `;
     container.appendChild(upsellBox);
   }
