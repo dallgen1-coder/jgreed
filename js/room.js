@@ -352,6 +352,10 @@
       if (data) {
         membersList = data;
         renderGroupMembers();
+        const sheet = document.getElementById('room-invite-bottom-sheet');
+        if (sheet && !sheet.classList.contains('hidden') && typeof renderRoomInviteFriendsList === 'function') {
+          renderRoomInviteFriendsList();
+        }
       }
     }
 
