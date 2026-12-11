@@ -74,6 +74,7 @@ function init24HourTimeSelects() {
   eH.innerHTML = `<option value="">--</option>` + hourOpts;
   eM.innerHTML = `<option value="">--</option>` + minOpts;
 
+  // 시작 시 변경 시 종료 시가 설정되어 있을 때 자연스럽게 보정
   sH.addEventListener('change', () => {
     if (eH.value !== '' && eM.value === '') eM.value = sM.value;
   });
@@ -113,7 +114,7 @@ function openRoutineFormModal(editId = null) {
   if (!editId && rawSourceList.length >= maxLimit) {
     openPlusUpsellModal(
       '무료 플랜은 하루 최대 5개까지 등록할 수 있어요',
-      '영포티루틴 PLUS(월 7,900원 · 6명이 함께 내면 1인 월 1,317원)로 업그레이드하면 개수 제한 없이 무제한으로 루틴을 구성할 수 있습니다!'
+      '영포티루틴 PLUS(월 1,900원)로 업그레이드하면 개수 제한 없이 무제한으로 루틴을 구성할 수 있습니다!'
     );
     return;
   }
@@ -328,8 +329,6 @@ async function deleteCustomRoutine(id, fallbackIndex = -1) {
 }
 
 // ================= 3. 루틴 & 멤버 렌더링 =================
-window.memberRoutinesCache = window.memberRoutinesCache || {};
-
 function toLocalDateStr(isoOrDateStr) {
   if (!isoOrDateStr) return '';
   const str = String(isoOrDateStr).trim();
@@ -342,52 +341,46 @@ function toLocalDateStr(isoOrDateStr) {
   return `${y}-${m}-${d}`;
 }
 
-function getMemberTodayState(m, myCurPct) {
-  const isMe = (m.id && m.id === currentMember.id) || (m.nickname && m.nickname === currentMember.nickname);
-  if (isMe) {
-    const { pct, done, total } = calcMyProgress();
-    const bioPrefix = currentMember.bio ? `💬 ${currentMember.bio} · ` : '';
-    return {
-      progress: Math.min(100, Math.max(0, Number(myCurPct ?? pct) || 0)),
-      statusText: `${bioPrefix}${done}/${total} 루틴 완료`
-    };
-  }
+function getEffectiveMemberTodayProgress(m, myCurPct) {
+  const isMe = m.id === currentMember.id || m.nickname === currentMember.nickname;
+  if (isMe) return myCurPct;
 
-  // 1. 실시간 브로드캐스트 또는 DB 스냅샷이 있는 경우 최우선 계산
+  // 1) 실시간 broadcast 캐시(routines_snapshot)가 있으면 최우선으로 계산
   const cachedSnap = (window.memberRoutinesCache && window.memberRoutinesCache[m.nickname]) || m.routines_snapshot;
   if (Array.isArray(cachedSnap) && cachedSnap.length > 0) {
     const doneCnt = cachedSnap.filter(r => Boolean(r.completed)).length;
-    const pct = Math.round((doneCnt / cachedSnap.length) * 100);
-    const bioPart = String(m.status_text || '').includes('·') ? String(m.status_text).split('·')[0].trim() + ' · ' : '';
-    return {
-      progress: pct,
-      statusText: `${bioPart}${doneCnt}/${cachedSnap.length} 루틴 완료`
-    };
+    return Math.round((doneCnt / cachedSnap.length) * 100);
   }
 
-  // 2. status_text("4/5 루틴 완료") 또는 completed_count/total_count에서 실제 달성률 계산
+  // 2) DB progress / completed_count / status_text("4/5 루틴 완료") 기반 계산
+  const numProg = Number(m.progress);
   const match = String(m.status_text || '').match(/(\d+)\s*\/\s*(\d+)/);
-  let parsedPct = null;
+  let parsedPct = 0;
   if (Number(m.total_count) > 0) {
     parsedPct = Math.round(((Number(m.completed_count) || 0) / Number(m.total_count)) * 100);
   } else if (match) {
     const done = Number(match[1]);
     const total = Number(match[2]);
-    parsedPct = total > 0 ? Math.round((done / total) * 100) : 0;
+    if (total > 0) parsedPct = Math.round((done / total) * 100);
   }
 
-  const numProg = Number(m.progress);
-  const validProg = Number.isFinite(numProg) ? numProg : 0;
-  const finalPct = parsedPct !== null ? Math.max(validProg, parsedPct) : validProg;
+  const bestPct = Math.max(Number.isFinite(numProg) ? numProg : 0, parsedPct);
 
-  return {
-    progress: Math.min(100, Math.max(0, finalPct)),
-    statusText: m.status_text || '0/0 루틴 완료'
-  };
-}
+  // 3) 날짜가 명시적으로 과거(어제 이전)이고 오늘 갱신 흔적이 없을 때만 0 처리
+  const today = getTodayStr();
+  const rawDate = m.updated_date || m.updated_at;
+  if (rawDate) {
+    const updatedStr = toLocalDateStr(rawDate);
+    if (updatedStr && updatedStr < today && bestPct === 0) return 0;
+    // 어제 기록이 그대로 남아있는 경우(단, 방금 갱신된 경우는 제외)
+    if (updatedStr && updatedStr < today) {
+      // 18시간 이상 경과한 이전 날짜 데이터만 0으로 초기화
+      const ts = new Date(rawDate).getTime();
+      if (!Number.isNaN(ts) && (Date.now() - ts) > 18 * 3600 * 1000) return 0;
+    }
+  }
 
-function getEffectiveMemberTodayProgress(m, myCurPct) {
-  return getMemberTodayState(m, myCurPct).progress;
+  return Math.min(100, Math.max(0, bestPct));
 }
 
 function calcMyProgress() {
@@ -396,27 +389,6 @@ function calcMyProgress() {
   const done = activeList.filter(r => r.completed).length;
   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
   return { pct, done, total };
-}
-
-function calcGroupAverageStats(myCurPct) {
-  const effectiveMembers = membersList.length > 0
-    ? membersList.map(m => {
-        const state = getMemberTodayState(m, myCurPct);
-        return {
-          ...m,
-          progress: state.progress,
-          status_text: state.statusText
-        };
-      })
-    : [{ nickname: currentMember.nickname || '나', progress: myCurPct }];
-
-  const memberCount = effectiveMembers.length;
-  const finishers = effectiveMembers.filter(m => (Number(m.progress) || 0) >= 100).length;
-  const groupAvgPct = memberCount === 0
-    ? myCurPct
-    : Math.round(effectiveMembers.reduce((acc, m) => acc + (Number(m.progress) || 0), 0) / memberCount);
-
-  return { effectiveMembers, memberCount, finishers, groupAvgPct };
 }
 
 function updateGroupSplitDashboard(myPct, myDone, myTotal) {
@@ -430,9 +402,14 @@ function updateGroupSplitDashboard(myPct, myDone, myTotal) {
     splitMyStatus.textContent = myTotal === 0 ? '루틴 없음' : myPct === 100 ? '🎯 100% 완주' : myPct > 0 ? '실천 중' : '시작 전';
   }
   if (splitMyBar) splitMyBar.style.width = `${myPct}%`;
-
-  const { memberCount, finishers, groupAvgPct } = calcGroupAverageStats(myPct);
-
+  const effectiveMembers = membersList.length > 0
+    ? membersList.map(m => ({ ...m, progress: getEffectiveMemberTodayProgress(m, myPct) }))
+    : [{ nickname: currentMember.nickname || '나', progress: myPct }];
+  const memberCount = effectiveMembers.length;
+  const finishers = effectiveMembers.filter(m => (Number(m.progress) || 0) >= 100).length;
+  const groupAvgPct = memberCount === 0
+    ? myPct
+    : Math.round(effectiveMembers.reduce((acc, m) => acc + (Number(m.progress) || 0), 0) / memberCount);
   const splitGroupFinishers = document.getElementById('split-group-finishers');
   const splitGroupPct = document.getElementById('split-group-pct');
   const splitGroupStatus = document.getElementById('split-group-status');
@@ -477,7 +454,14 @@ function recordTodayProgressSnapshot() {
   localStorage.setItem('y40_daily_history', JSON.stringify(dailyHistory));
   if (!isInLobbyHome && currentGroup.code) {
     const { pct: myActivePct } = calcMyProgress();
-    const { memberCount, finishers, groupAvgPct } = calcGroupAverageStats(myActivePct);
+    const effectiveMembers = membersList.length > 0
+      ? membersList.map(m => (m.id === currentMember.id || m.nickname === currentMember.nickname) ? { ...m, progress: myActivePct } : m)
+      : [{ nickname: currentMember.nickname || '나', progress: myActivePct }];
+    const memberCount = effectiveMembers.length;
+    const finishers = effectiveMembers.filter(m => (Number(m.progress) || 0) >= 100).length;
+    const groupAvgPct = memberCount === 0
+      ? myActivePct
+      : Math.round(effectiveMembers.reduce((acc, m) => acc + (Number(m.progress) || 0), 0) / memberCount);
     groupDailyHistory[today] = {
       pct: groupAvgPct,
       finishers,
@@ -630,14 +614,10 @@ function renderGroupMembers() {
   }
   container.innerHTML = '';
   const { pct: myCurPct, done: myCurDone, total: myCurTotal } = calcMyProgress();
-  const syncedMembers = membersList.map(m => {
-    const state = getMemberTodayState(m, myCurPct);
-    return {
-      ...m,
-      progress: state.progress,
-      status_text: state.statusText
-    };
-  });
+  const syncedMembers = membersList.map(m => ({
+    ...m,
+    progress: getEffectiveMemberTodayProgress(m, myCurPct)
+  }));
   const finishersCount = syncedMembers.filter(m => m.progress >= 100).length;
   const avgPct = syncedMembers.length === 0
     ? 0
@@ -698,7 +678,7 @@ function renderGroupMembers() {
         <p class="text-[11px] font-extrabold text-[#10B981]">무료 방 정원(3명)이 모두 찼습니다</p>
         <p class="text-[10px] text-[#5F5C58]">PLUS 업그레이드 시 최대 6명까지 함께할 수 있어요!</p>
       </div>
-      <button onclick="openPlusUpsellModal('그룹 방 정원 3명 → 6명 확장', '월 7,900원(6명 함께 내는 가격 · 1인당 월 1,317원) PLUS 멤버십으로 업그레이드하면 그룹 방 인원 제한이 6명으로 즉시 확장됩니다.')" class="accent-btn px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold shrink-0">6명 확장</button>
+      <button onclick="openPlusUpsellModal('그룹 방 정원 3명 → 6명 확장', '월 1,900원 PLUS 멤버십으로 업그레이드하면 그룹 방 인원 제한이 6명으로 즉시 확장됩니다.')" class="accent-btn px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold shrink-0">6명 확장</button>
     `;
     container.appendChild(upsellBox);
   }

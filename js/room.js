@@ -15,6 +15,7 @@
 
       const list = members || [];
       const cleanTarget = (targetNickname || '').trim();
+      // 이미 해당 방에 등록된 기존 멤버는 정원이 꽉 차도 재입장 허용
       const isAlreadyMember = list.some(m => (m.nickname || '').trim() === cleanTarget);
       if (isAlreadyMember) {
         return { allowed: true, maxCapacity, currentCount: list.length };
@@ -73,6 +74,7 @@
           return;
         }
 
+        // ★ 1차 정원 초과 차단 (초대 링크 직행 및 새로고침 시 멤버 DB 등록 전 방어)
         const capCheck = await checkRoomCapacityAvailable(groupData, currentMember.nickname);
         if (!capCheck.allowed) {
           savedRooms = savedRooms.filter(r => r.code !== currentGroup.code);
@@ -280,19 +282,10 @@
       const statusText = `${bioPrefix}${done}/${total} 루틴 완료`;
       const encodedAvatar = getEncodedAvatarValue();
       const routineSnapshot = buildMyRoutineSnapshot();
-      const nowIso = new Date().toISOString();
 
       if (!window.memberRoutinesCache) window.memberRoutinesCache = {};
       if (currentMember.nickname) {
         window.memberRoutinesCache[currentMember.nickname] = routineSnapshot;
-      }
-
-      const myLocalIdx = membersList.findIndex(m => m.id === currentMember.id || m.nickname === currentMember.nickname);
-      if (myLocalIdx >= 0) {
-        membersList[myLocalIdx].updated_at = nowIso;
-        membersList[myLocalIdx].progress = pct;
-        membersList[myLocalIdx].status_text = statusText;
-        membersList[myLocalIdx].routines_snapshot = routineSnapshot;
       }
 
       if (!sb || !currentGroup.id) {
@@ -302,8 +295,7 @@
           avatar: encodedAvatar,
           progress: pct,
           status_text: statusText,
-          routines_snapshot: routineSnapshot,
-          updated_at: nowIso
+          routines_snapshot: routineSnapshot
         }];
         renderGroupMembers();
         return;
@@ -334,7 +326,7 @@
           total_count: total,
           status_text: statusText,
           routines_snapshot: routineSnapshot,
-          updated_at: nowIso
+          updated_at: new Date().toISOString()
         }).eq('id', currentMember.id).select().maybeSingle();
 
         if (error) {
@@ -343,7 +335,7 @@
             avatar: encodedAvatar,
             progress: pct,
             status_text: statusText,
-            updated_at: nowIso
+            updated_at: new Date().toISOString()
           }).eq('id', currentMember.id).select().maybeSingle();
           data = fallback.data;
           if (fallback.error) {
@@ -628,6 +620,7 @@
 
       const existingSaved = savedRooms.find(r => r.code === code);
 
+      // 온라인 모드일 때는 방 상태(강퇴 여부 & 정원 초과 여부)를 먼저 검사한 후 화면 전환
       if (sb) {
         let { data: targetGroup } = await sb.from('groups').select('*').eq('invite_code', code).maybeSingle();
         if (!targetGroup) {
@@ -649,6 +642,7 @@
             return;
           }
 
+          // ★ 2차 정원 초과 차단 (초대코드 입력 입장 시 화면 전환 전 즉시 차단)
           const capCheck = await checkRoomCapacityAvailable(targetGroup, currentMember.nickname);
           if (!capCheck.allowed) {
             showToast(capCheck.reason);
@@ -696,6 +690,7 @@
         }
       }
 
+      // 오프라인(로컬) 모드 폴백
       currentMember.id = existingSaved?.memberId || null;
       if (currentMember.id) localStorage.setItem('y40_member_id', currentMember.id);
       else localStorage.removeItem('y40_member_id');

@@ -22,7 +22,10 @@
     function updateFriendNotificationBadge() {
       const badge = document.getElementById('unread-dm-badge');
       if (!badge) return;
-      const shouldShow = hasUnreadDm || receivedFriendRequests.length > 0;
+      const validInvites = Array.isArray(receivedRoomInvites)
+        ? receivedRoomInvites.filter(inv => !isRoomInviteExpired(inv)).length
+        : 0;
+      const shouldShow = hasUnreadDm || receivedFriendRequests.length > 0 || validInvites > 0;
       badge.classList.toggle('hidden', !shouldShow);
     }
 
@@ -570,6 +573,40 @@
     }
 
     function renderFriendsListModal() {
+      // 0) 받은 실시간 현황 그룹 초대 렌더링
+      const rInvBox = document.getElementById('friends-modal-room-invites-box');
+      const rInvList = document.getElementById('friends-modal-room-invites-list');
+      const rInvCount = document.getElementById('friends-modal-room-invites-count');
+      if (rInvBox && rInvList) {
+        if (!Array.isArray(receivedRoomInvites) || receivedRoomInvites.length === 0) {
+          rInvBox.classList.add('hidden');
+        } else {
+          rInvBox.classList.remove('hidden');
+          if (rInvCount) rInvCount.textContent = String(receivedRoomInvites.length);
+          rInvList.innerHTML = receivedRoomInvites.map(inv => {
+            const expired = isRoomInviteExpired(inv);
+            return `
+              <div class="p-2.5 rounded-xl bg-white border border-rose-500/20 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                  ${renderAvatarBadgeHtml(inv.fromAvatar, 'w-8 h-8 text-sm')}
+                  <div class="min-w-0">
+                    <p class="text-[11px] font-extrabold text-[#0F3D38] truncate"><b>${escapeHtml(inv.from)}</b>님이 <b>[${escapeHtml(inv.roomName)}]</b>에 초대</p>
+                    <p class="text-[10px] text-[#5F5C58] truncate">${expired ? '⏰ 만료된 초대입니다' : `코드 ${escapeHtml(inv.roomCode)} · 지금 바로 참여 가능`}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${expired
+                    ? `<button onclick="declineRoomInvite('${escapeHtml(inv.id)}', true)" class="px-2 py-1 bg-neutral-200 text-[#5F5C58] text-[10px] font-bold rounded-lg">삭제</button>`
+                    : `<button onclick="acceptRoomInvite('${escapeHtml(inv.id)}')" class="accent-btn px-2.5 py-1 text-[10px] font-extrabold rounded-lg">수락</button>
+                       <button onclick="declineRoomInvite('${escapeHtml(inv.id)}')" class="px-2 py-1 bg-[#E2F4F0] hover:bg-rose-100 text-[#5F5C58] hover:text-rose-600 text-[10px] font-bold rounded-lg transition">거절</button>`
+                  }
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
       // 1) 받은 친구 요청 렌더링
       const inBox = document.getElementById('incoming-friend-requests-box');
       const inList = document.getElementById('incoming-friend-requests-list');
@@ -778,6 +815,20 @@
           renderFriendsListModal();
           renderGroupMembers();
         })
+        .on('broadcast', { event: 'room_invite' }, ({ payload }) => {
+          handleIncomingRoomInvite(payload);
+        })
+        .on('broadcast', { event: 'room_invite_accepted' }, ({ payload }) => {
+          if (!payload || !payload.roomCode || !payload.accepter) return;
+          sentRoomInvites = sentRoomInvites.filter(
+            i => !(i.roomCode === payload.roomCode && i.to === payload.accepter)
+          );
+          saveRoomInvitesState();
+          const sheet = document.getElementById('room-invite-bottom-sheet');
+          if (sheet && !sheet.classList.contains('hidden')) {
+            renderRoomInviteFriendsList();
+          }
+        })
         .subscribe();
 
       // 로그인/초기화 시 DB 대기 요청도 자동 동기화
@@ -843,4 +894,355 @@
       renderFriendsListModal();
       renderGroupMembers();
       showToast(`🗑️ '${nick}'님을 친구 목록에서 삭제했습니다.`);
+    }
+
+
+    // ================= F. 실시간 현황 그룹 초대 UX (보내는 사람 / 받는 사람 / 예외 처리) =================
+    let inviteSheetFilterMode = 'all';
+
+    function openRoomInviteBottomSheet() {
+      if (isInLobbyHome || !currentGroup?.code) {
+        openInviteJoinModal();
+        return;
+      }
+      selectedInviteFriendNicks.clear();
+      inviteSheetFilterMode = 'all';
+      document.querySelectorAll('.invite-filter-btn').forEach((el, idx) => {
+        el.className = idx === 0
+          ? 'invite-filter-btn px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-[#0F3D38] text-white transition'
+          : 'invite-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E2F4F0] text-[#5F5C58] hover:text-[#0F3D38] transition';
+      });
+      const codeEl = document.getElementById('invite-sheet-room-code');
+      if (codeEl) codeEl.textContent = currentGroup.code;
+      renderRoomInviteFriendsList();
+      document.getElementById('room-invite-bottom-sheet').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeRoomInviteBottomSheet() {
+      document.getElementById('room-invite-bottom-sheet').classList.add('hidden');
+    }
+
+    function setInviteSheetFilter(mode, btn) {
+      inviteSheetFilterMode = mode;
+      document.querySelectorAll('.invite-filter-btn').forEach(el => {
+        el.className = 'invite-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E2F4F0] text-[#5F5C58] hover:text-[#0F3D38] transition';
+      });
+      if (btn) {
+        btn.className = 'invite-filter-btn px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-[#0F3D38] text-white transition';
+      }
+      renderRoomInviteFriendsList();
+    }
+
+    function getInviteFriendStatusItems() {
+      const maxCap = currentGroup.isPlus ? 6 : 3;
+      const roomFull = membersList.length >= maxCap;
+      return friendsList.map(f => {
+        const cleanNick = (f.nickname || '').trim();
+        const alreadyMember = membersList.some(m => (m.nickname || '').trim() === cleanNick);
+        const pendingInvite = sentRoomInvites.find(
+          inv => inv.roomCode === currentGroup.code && inv.to === cleanNick && inv.status === 'pending' && !isRoomInviteExpired(inv)
+        );
+        const cooldownMs = getInviteCooldownRemainingMs(currentGroup.code, cleanNick);
+        const isDisabled = alreadyMember || Boolean(pendingInvite) || cooldownMs > 0 || roomFull;
+        return { friend: f, alreadyMember, pendingInvite, cooldownMs, roomFull, isDisabled };
+      });
+    }
+
+    function selectAllAvailableInviteFriends() {
+      const items = getInviteFriendStatusItems().filter(i => !i.isDisabled);
+      if (items.length === 0) {
+        showToast('현재 초대 가능한 친구가 없습니다.');
+        return;
+      }
+      items.forEach(i => selectedInviteFriendNicks.add(i.friend.nickname));
+      renderRoomInviteFriendsList();
+    }
+
+    function renderRoomInviteFriendsList() {
+      const container = document.getElementById('invite-sheet-friends-list');
+      const sendBtn = document.getElementById('send-batch-invite-btn');
+      const capInfo = document.getElementById('invite-sheet-capacity-info');
+      if (!container) return;
+
+      const maxCap = currentGroup.isPlus ? 6 : 3;
+      if (capInfo) {
+        capInfo.textContent = `현재 인원 ${membersList.length}/${maxCap}명 · 여러 명을 선택해 한 번에 초대하세요`;
+      }
+
+      if (friendsList.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 bg-[#F2FBF9] rounded-2xl border border-dashed border-black/15 space-y-1.5">
+            <p class="text-xs font-extrabold text-[#5F5C58]">초대할 수 있는 친구가 아직 없습니다</p>
+            <p class="text-[11px] text-[#94908A]">상단 ★ 친구 목록에서 먼저 친구를 추가해 보세요!</p>
+          </div>
+        `;
+        if (sendBtn) {
+          sendBtn.disabled = true;
+          sendBtn.textContent = '선택한 친구 초대 보내기 (0명)';
+        }
+        return;
+      }
+
+      const allItems = getInviteFriendStatusItems();
+      const visibleItems = inviteSheetFilterMode === 'available'
+        ? allItems.filter(i => !i.isDisabled)
+        : allItems;
+
+      if (visibleItems.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-7 bg-[#F2FBF9] rounded-2xl border border-dashed border-black/15 space-y-1">
+            <p class="text-xs font-extrabold text-[#5F5C58]">현재 바로 초대 가능한 친구가 없습니다</p>
+            <p class="text-[11px] text-[#94908A]">이미 참여 중이거나 수락 대기 중인 친구만 있습니다.</p>
+          </div>
+        `;
+      } else {
+        container.innerHTML = visibleItems.map(({ friend, alreadyMember, pendingInvite, cooldownMs, roomFull, isDisabled }) => {
+          const nick = friend.nickname;
+          const checked = selectedInviteFriendNicks.has(nick);
+          let statusControlHtml = '';
+
+          if (alreadyMember) {
+            statusControlHtml = `<span class="text-[10px] font-extrabold bg-[#E2F4F0] text-[#0F3D38] px-2.5 py-1 rounded-full">참여 중</span>`;
+          } else if (pendingInvite) {
+            statusControlHtml = `<span class="text-[10px] font-extrabold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">수락 대기 중</span>`;
+          } else if (cooldownMs > 0) {
+            const remainMin = Math.ceil(cooldownMs / 60000);
+            statusControlHtml = `<span class="text-[10px] font-bold bg-neutral-200 text-[#5F5C58] px-2.5 py-1 rounded-full">${remainMin}분 후 재전송</span>`;
+          } else if (roomFull) {
+            statusControlHtml = `<span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full">정원 마감</span>`;
+          } else {
+            statusControlHtml = `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleInviteFriendSelection('${escapeHtml(nick)}')" class="w-4 h-4 rounded accent-[#10B981] cursor-pointer" />`;
+          }
+
+          return `
+            <label class="p-3 rounded-2xl border ${isDisabled ? 'bg-neutral-50 border-black/[0.05] opacity-65 cursor-not-allowed' : (checked ? 'bg-[#10B981]/[0.08] border-[#10B981]/40 cursor-pointer' : 'bg-[#F2FBF9] hover:bg-[#E2F4F0] border-black/[0.08] cursor-pointer')} flex items-center justify-between gap-2.5 transition">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                ${renderAvatarBadgeHtml(friend.avatar, 'w-9 h-9 text-base')}
+                <div class="min-w-0">
+                  <p class="text-xs font-extrabold text-[#0F3D38] truncate">${escapeHtml(nick)}</p>
+                  <p class="text-[10px] text-[#5F5C58] truncate">${escapeHtml(friend.bio || '함께 실시간 루틴 도전하기')}</p>
+                </div>
+              </div>
+              <div class="shrink-0">${statusControlHtml}</div>
+            </label>
+          `;
+        }).join('');
+      }
+
+      if (sendBtn) {
+        sendBtn.disabled = selectedInviteFriendNicks.size === 0;
+        sendBtn.textContent = `선택한 친구 초대 보내기 (${selectedInviteFriendNicks.size}명)`;
+      }
+    }
+
+    function toggleInviteFriendSelection(nick) {
+      if (selectedInviteFriendNicks.has(nick)) {
+        selectedInviteFriendNicks.delete(nick);
+      } else {
+        selectedInviteFriendNicks.add(nick);
+      }
+      renderRoomInviteFriendsList();
+    }
+
+    async function sendBatchRoomInvites() {
+      const myNick = (currentMember.nickname || '').trim();
+      if (!myNick || myNick === '게스트') {
+        showToast('닉네임을 설정한 뒤 친구에게 초대를 보낼 수 있어요!');
+        return;
+      }
+      if (selectedInviteFriendNicks.size === 0) return;
+
+      const targets = Array.from(selectedInviteFriendNicks);
+      const now = Date.now();
+      const expiresAt = new Date(now + ROOM_INVITE_TTL_MS).toISOString();
+      let sentCount = 0;
+
+      for (const targetNick of targets) {
+        if (membersList.some(m => (m.nickname || '').trim() === targetNick)) continue;
+        if (getInviteCooldownRemainingMs(currentGroup.code, targetNick) > 0) continue;
+
+        const invitePayload = {
+          id: `inv_${now}_${Math.random().toString(36).slice(2, 7)}`,
+          from: myNick,
+          fromAvatar: getEncodedAvatarValue(),
+          to: targetNick,
+          roomCode: currentGroup.code,
+          roomName: currentGroup.name,
+          routineMode: currentGroup.routineMode || 'PERSONAL_SHARE',
+          status: 'pending',
+          createdAt: new Date(now).toISOString(),
+          expiresAt
+        };
+
+        sentRoomInvites = sentRoomInvites.filter(
+          i => !(i.roomCode === currentGroup.code && i.to === targetNick)
+        );
+        sentRoomInvites.unshift(invitePayload);
+        roomInviteCooldowns[`${currentGroup.code}:${targetNick}`] = now;
+
+        sendRealtimeSocialSignal(targetNick, 'room_invite', invitePayload);
+        sentCount++;
+      }
+
+      selectedInviteFriendNicks.clear();
+      saveRoomInvitesState();
+      closeRoomInviteBottomSheet();
+
+      if (sentCount > 0) {
+        showToast(`📩 ${sentCount}명의 친구에게 [${currentGroup.name}] 실시간 초대를 보냈습니다!`);
+      } else {
+        showToast('재전송 제한 시간(5분) 이내이거나 이미 참여 중인 친구입니다.');
+      }
+    }
+
+    function handleIncomingRoomInvite(payload) {
+      if (!payload || payload.to !== currentMember.nickname) return;
+      if (isRoomInviteExpired(payload)) return;
+
+      receivedRoomInvites = receivedRoomInvites.filter(i => i.id !== payload.id);
+      receivedRoomInvites.unshift({ ...payload, status: 'pending' });
+      saveRoomInvitesState();
+
+      const modeLabel = payload.routineMode === 'FIXED_GROUP' ? '고정 루틴방' : '실시간 루틴방';
+      const contextMsg = `📩 ${payload.from}님이 [${payload.roomName}](${modeLabel})에 초대했습니다!`;
+
+      if (document.hidden && 'Notification' in window) {
+        if (Notification.permission === 'granted') {
+          try {
+            new Notification('영포티루틴 실시간 현황 초대', { body: contextMsg });
+          } catch (e) {}
+        } else if (Notification.permission !== 'denied') {
+          Notification.requestPermission().catch(() => {});
+        }
+      } else {
+        showToast(contextMsg);
+      }
+
+      renderReceivedRoomInvitesList();
+      renderFriendsListModal();
+    }
+
+    function openReceivedRoomInvitesModal() {
+      renderReceivedRoomInvitesList();
+      document.getElementById('received-room-invites-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeReceivedRoomInvitesModal() {
+      document.getElementById('received-room-invites-modal').classList.add('hidden');
+    }
+
+    function renderReceivedRoomInvitesList() {
+      const container = document.getElementById('received-room-invites-list');
+      const countEl = document.getElementById('received-invites-modal-count');
+      if (countEl) countEl.textContent = `${receivedRoomInvites.length}건`;
+      if (!container) return;
+
+      if (receivedRoomInvites.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 bg-[#F2FBF9] rounded-2xl border border-dashed border-black/15 space-y-1">
+            <p class="text-xs font-extrabold text-[#5F5C58]">받은 실시간 현황 초대가 없습니다</p>
+            <p class="text-[11px] text-[#94908A]">친구가 그룹 방으로 초대하면 이곳에 바로 표시됩니다.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = receivedRoomInvites.map(inv => {
+        const expired = isRoomInviteExpired(inv);
+        const modeText = inv.routineMode === 'FIXED_GROUP' ? '🔒 그룹 고정 스케줄' : '👤 개인 스케줄 공유';
+        const timeText = inv.createdAt
+          ? new Date(inv.createdAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+          : '';
+
+        return `
+          <div class="p-3.5 rounded-2xl border ${expired ? 'bg-neutral-50 border-black/[0.06] opacity-70' : 'bg-[#F2FBF9] border-black/[0.08]'} space-y-2.5">
+            <div class="flex items-start gap-2.5">
+              ${renderAvatarBadgeHtml(inv.fromAvatar, 'w-10 h-10 text-base')}
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-extrabold text-[#0F3D38] leading-snug">
+                  <span class="text-[#10B981]">${escapeHtml(inv.from)}</span>님이 <span class="underline">[${escapeHtml(inv.roomName)}]</span> 실시간 현황에 초대했습니다
+                </p>
+                <p class="text-[10px] text-[#5F5C58] mt-0.5">
+                  ${modeText} · 코드 <span class="font-mono font-bold">${escapeHtml(inv.roomCode)}</span> ${timeText ? `· ${escapeHtml(timeText)}` : ''}
+                </p>
+              </div>
+            </div>
+            ${expired
+              ? `<div class="flex items-center justify-between pt-1 border-t border-black/[0.06]">
+                   <span class="text-[11px] font-extrabold text-rose-600">⏰ 이미 종료되었거나 만료된 현황입니다</span>
+                   <button type="button" onclick="declineRoomInvite('${escapeHtml(inv.id)}', true)" class="px-2.5 py-1 bg-neutral-200 text-[#5F5C58] text-[10px] font-bold rounded-lg">목록에서 지우기</button>
+                 </div>`
+              : `<div class="grid grid-cols-2 gap-2 pt-0.5">
+                   <button type="button" onclick="declineRoomInvite('${escapeHtml(inv.id)}')" class="py-2 bg-white hover:bg-neutral-100 border border-black/[0.1] text-[#5F5C58] font-bold text-xs rounded-xl transition">
+                     거절
+                   </button>
+                   <button type="button" onclick="acceptRoomInvite('${escapeHtml(inv.id)}')" class="accent-btn py-2 font-extrabold text-xs rounded-xl">
+                     수락하고 입장 🚀
+                   </button>
+                 </div>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function acceptRoomInvite(inviteId) {
+      const inv = receivedRoomInvites.find(i => i.id === inviteId);
+      if (!inv) return;
+
+      // 예외 1: 초대 유효시간(24시간) 만료 검증
+      if (isRoomInviteExpired(inv)) {
+        receivedRoomInvites = receivedRoomInvites.filter(i => i.id !== inviteId);
+        saveRoomInvitesState();
+        renderReceivedRoomInvitesList();
+        renderFriendsListModal();
+        showToast('⏰ 이미 종료된 현황입니다. (초대 유효시간 만료)');
+        return;
+      }
+
+      // 예외 2: 수락 시점 기준 방 유효성 및 최대 정원 초과 실시간 검증
+      if (sb) {
+        const { data: targetGroup } = await sb.from('groups').select('*').eq('invite_code', inv.roomCode).maybeSingle();
+        if (!targetGroup) {
+          receivedRoomInvites = receivedRoomInvites.filter(i => i.id !== inviteId);
+          saveRoomInvitesState();
+          renderReceivedRoomInvitesList();
+          renderFriendsListModal();
+          showToast('🚫 이미 종료된 현황입니다. (존재하지 않는 그룹 방)');
+          return;
+        }
+        const capCheck = await checkRoomCapacityAvailable(targetGroup, currentMember.nickname);
+        if (!capCheck.allowed) {
+          showToast(capCheck.reason);
+          return;
+        }
+      }
+
+      receivedRoomInvites = receivedRoomInvites.filter(i => i.id !== inviteId);
+      saveRoomInvitesState();
+      closeReceivedRoomInvitesModal();
+      closeFriendsListModal();
+
+      sendRealtimeSocialSignal(inv.from, 'room_invite_accepted', {
+        roomCode: inv.roomCode,
+        accepter: currentMember.nickname
+      });
+
+      await joinGroupWithCode(inv.roomCode);
+    }
+
+    function declineRoomInvite(inviteId, silent = false) {
+      receivedRoomInvites = receivedRoomInvites.filter(i => i.id !== inviteId);
+      saveRoomInvitesState();
+      renderReceivedRoomInvitesList();
+      renderFriendsListModal();
+      if (!silent) {
+        showToast('초대를 거절했습니다. (상대방에게 별도 알림이 가지 않습니다)');
+      }
+    }
+
+    if (typeof updateRoomInviteBadges === 'function') {
+      updateRoomInviteBadges();
     }

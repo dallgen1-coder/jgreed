@@ -1,4 +1,4 @@
-    // ================= 5. 탐색·설계 탭 (무료 / 전문가 개별 유료 루틴 마켓) =================
+    // ================= 5. 탐색·설계 탭 (무료 / 유료 루틴 마켓) =================
     function renderMarketList(cat = 'all') {
       currentMarketCat = cat;
       const container = document.getElementById('market-list-container');
@@ -8,59 +8,20 @@
       else if (cat === 'paid') items = marketItems.filter(m => m.isPaid);
       else if (cat !== 'all') items = marketItems.filter(m => m.category === cat);
       container.innerHTML = items.map(item => {
-        const purchased = !item.isPaid || isMarketItemPurchased(item.id);
-        const priceInfo = getMarketItemFinalPrice(item);
+        const locked = item.isPaid && !isPlusMember;
         const badgeStyle = item.isPaid
           ? 'bg-[#0F3D38] text-[#10B981]'
           : 'bg-[#E2F4F0] text-[#0F3D38]';
-
-        let priceTagHtml = '';
-        if (!item.isPaid) {
-          priceTagHtml = `<span class="text-[11px] font-extrabold text-[#0F3D38] bg-[#E2F4F0] px-2 py-0.5 rounded-md">무료</span>`;
-        } else if (purchased) {
-          priceTagHtml = `<span class="text-[11px] font-extrabold text-[#10B981] bg-[#10B981]/10 px-2 py-0.5 rounded-md">✅ 구매완료</span>`;
-        } else if (priceInfo.discounted) {
-          priceTagHtml = `
-            <div class="flex items-center gap-1.5">
-              <span class="text-[10px] font-extrabold bg-[#10B981] text-white px-1.5 py-0.5 rounded">PLUS ${priceInfo.discountPct}% 할인</span>
-              <span class="text-[11px] text-[#94908A] line-through tabular-nums">${formatKrw(priceInfo.original)}</span>
-              <span class="text-xs font-extrabold text-[#0F3D38] tabular-nums">${formatKrw(priceInfo.final)}</span>
-            </div>
-          `;
-        } else {
-          priceTagHtml = `
-            <div class="flex items-center gap-1.5">
-              <span class="text-xs font-extrabold text-[#0F3D38] tabular-nums">${formatKrw(priceInfo.original)}</span>
-              <span class="text-[10px] font-bold text-[#10B981]">(PLUS시 ${formatKrw(Math.round((priceInfo.original * 0.7) / 10) * 10)})</span>
-            </div>
-          `;
-        }
-
-        let btnHtml = '';
-        if (!item.isPaid) {
-          btnHtml = `<button onclick="importRoutineToToday('${item.id}')" class="primary-dark-btn w-full py-2.5 text-xs font-extrabold rounded-xl">내 루틴에 무료로 추가하기</button>`;
-        } else if (purchased) {
-          btnHtml = `<button onclick="importRoutineToToday('${item.id}')" class="primary-dark-btn w-full py-2.5 text-xs font-extrabold rounded-xl">📥 구매한 루틴 내 일정에 가져오기</button>`;
-        } else if (priceInfo.discounted) {
-          btnHtml = `<button onclick="openExpertRoutinePurchaseModal('${item.id}')" class="accent-btn w-full py-2.5 text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5">👑 PLUS 할인가 ${formatKrw(priceInfo.final)}에 구매하고 가져오기</button>`;
-        } else {
-          btnHtml = `<button onclick="openExpertRoutinePurchaseModal('${item.id}')" class="accent-btn w-full py-2.5 text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5">💳 ${formatKrw(priceInfo.original)}에 구매하고 가져오기</button>`;
-        }
-
-        const creatorInfo = item.creatorName ? `<span class="text-[11px] font-bold text-[#5F5C58]">by ${escapeHtml(item.creatorName)}</span>` : '';
+        const btnHtml = locked
+          ? `<button onclick="importRoutineToToday('${item.id}')" class="accent-btn w-full py-2.5 text-xs font-extrabold rounded-xl flex items-center justify-center gap-1.5">🔒 PLUS 멤버십으로 잠금 해제 후 가져오기</button>`
+          : `<button onclick="importRoutineToToday('${item.id}')" class="primary-dark-btn w-full py-2.5 text-xs font-extrabold rounded-xl">${item.isPaid ? '👑 PLUS 혜택으로 내 루틴에 추가하기' : '내 루틴에 추가하기'}</button>`;
         return `
           <div class="surface-card rounded-2xl p-4 space-y-2.5 ${item.isPaid ? 'border-[#0F3D38]/20' : ''}">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] font-extrabold ${badgeStyle} px-2.5 py-0.5 rounded-full">${item.badge}</span>
               <span class="text-xs font-extrabold text-[#10B981] tabular-nums">평균 달성률 ${item.rate}</span>
             </div>
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-extrabold text-[#0F3D38]">${item.title}</h3>
-                ${creatorInfo}
-              </div>
-              <div class="shrink-0 text-right">${priceTagHtml}</div>
-            </div>
+            <h3 class="text-sm font-extrabold text-[#0F3D38]">${item.title}</h3>
             <div class="bg-[#F2FBF9] rounded-xl p-2.5 space-y-1 border border-black/[0.05]">${item.preview.map(p => `<p class="text-xs text-[#5F5C58]">• ${p}</p>`).join('')}</div>
             ${btnHtml}
           </div>
@@ -121,7 +82,7 @@
           closeImportModeModal();
           openPlusUpsellModal(
             '무료 플랜 루틴 한도(5개)에 도달했습니다',
-            'PLUS 멤버십(월 7,900원 · 6명 함께 구독)을 이용하면 기존 루틴을 지우지 않고 무제한으로 추가할 수 있습니다!'
+            'PLUS 멤버십(월 1,900원)을 구독하면 기존 루틴을 지우지 않고 무제한으로 추가할 수 있습니다!'
           );
           return;
         }
@@ -147,57 +108,14 @@
           : `➕ '${sourceTitle}' 루틴 ${toAdd.length}개가 시간순으로 추가되었습니다!`);
       }
     }
-    let pendingPurchaseMarketId = null;
-
-    function openExpertRoutinePurchaseModal(id) {
-      const item = marketItems.find(m => m.id === id);
-      if (!item) return;
-      pendingPurchaseMarketId = id;
-      const priceInfo = getMarketItemFinalPrice(item);
-      document.getElementById('expert-buy-title').textContent = item.title;
-      document.getElementById('expert-buy-creator').textContent = `전문가 크리에이터: ${item.creatorName || '인증 전문가'} · 전문가 직접 책정가`;
-      document.getElementById('expert-buy-original-price').textContent = formatKrw(priceInfo.original);
-      document.getElementById('expert-buy-final-price').textContent = formatKrw(priceInfo.final);
-
-      const discountRow = document.getElementById('expert-buy-discount-row');
-      const upsellHint = document.getElementById('expert-buy-plus-upsell-box');
-      if (priceInfo.discounted) {
-        discountRow.classList.remove('hidden');
-        document.getElementById('expert-buy-discount-amount').textContent = `-${formatKrw(priceInfo.original - priceInfo.final)} (PLUS 30%)`;
-        upsellHint.classList.add('hidden');
-      } else {
-        discountRow.classList.add('hidden');
-        upsellHint.classList.remove('hidden');
-        const discountedPreview = Math.round((priceInfo.original * 0.7) / 10) * 10;
-        document.getElementById('expert-buy-upsell-price-text').textContent = `${formatKrw(priceInfo.original)} → ${formatKrw(discountedPreview)}`;
-      }
-      document.getElementById('expert-buy-confirm-btn').textContent = `${formatKrw(priceInfo.final)} 결제하고 루틴 가져오기 🚀`;
-      document.getElementById('expert-routine-purchase-modal').classList.remove('hidden');
-      if (typeof lucide !== 'undefined') lucide.createIcons();
-    }
-
-    function closeExpertRoutinePurchaseModal() {
-      pendingPurchaseMarketId = null;
-      document.getElementById('expert-routine-purchase-modal').classList.add('hidden');
-    }
-
-    function confirmExpertRoutinePurchase() {
-      if (!pendingPurchaseMarketId) return;
-      const item = marketItems.find(m => m.id === pendingPurchaseMarketId);
-      if (!item) return;
-      const priceInfo = getMarketItemFinalPrice(item);
-      markMarketItemPurchased(item.id);
-      closeExpertRoutinePurchaseModal();
-      renderMarketList(currentMarketCat);
-      showToast(`💳 '${item.title}' (${formatKrw(priceInfo.final)}) 구매 완료! 내 루틴에 적용해 보세요.`);
-      openImportModeModal(item.title, item.importTasks);
-    }
-
     function importRoutineToToday(id) {
       const item = marketItems.find(m => m.id === id);
       if (!item) return;
-      if (item.isPaid && !isMarketItemPurchased(item.id)) {
-        openExpertRoutinePurchaseModal(item.id);
+      if (item.isPaid && !isPlusMember) {
+        openPlusUpsellModal(
+          `'${item.title}' 유료 루틴 잠금 해제`,
+          '월 1,900원 영포티루틴 PLUS 멤버십에 가입하면 마켓의 모든 유료 프리미엄 루틴을 추가 결제 없이 가져올 수 있습니다.'
+        );
         return;
       }
       openImportModeModal(item.title, item.importTasks);
